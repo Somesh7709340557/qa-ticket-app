@@ -63,6 +63,7 @@ type Holiday = {
 type Developer = {
   id: string
   name: string
+  slack_user_id: string | null
 }
 
 type AssignedDateFilter =
@@ -422,10 +423,11 @@ const [assignedDateFilter, setAssignedDateFilter] =
 const [newHolidayName, setNewHolidayName] = useState('')
 const [editingHolidayId, setEditingHolidayId] = useState<string | null>(null)
   const [developers, setDevelopers] = useState<Developer[]>(
-    developerOptions.map((name) => ({ id: `fallback:${name}`, name })),
+    developerOptions.map((name) => ({ id: 'fallback:' + name, name, slack_user_id: null })),
   )
   const [developerListReady, setDeveloperListReady] = useState(false)
   const [developerDraft, setDeveloperDraft] = useState('')
+  const [developerSlackIdDraft, setDeveloperSlackIdDraft] = useState('')
   const [editingDeveloperId, setEditingDeveloperId] = useState<string | null>(null)
   const [resolutionTimeByTicket, setResolutionTimeByTicket] =
   useState<Record<string, string>>({})
@@ -760,7 +762,7 @@ setHolidayDates(data.map((row) => row.holiday_date))
     async function loadDevelopers() {
       const { data, error } = await supabase
         .from('developers')
-        .select('id, name')
+        .select('id, name, slack_user_id')
         .order('name', { ascending: true })
 
       if (error) {
@@ -1305,6 +1307,7 @@ async function handleDeleteHoliday(holiday: Holiday) {
     if (!isTicketAdmin || !developerListReady) return
 
     const name = developerDraft.trim()
+    const slackUserId = developerSlackIdDraft.trim() || null
     if (!name) {
       alert('Please enter a developer name.')
       return
@@ -1323,9 +1326,9 @@ async function handleDeleteHoliday(holiday: Holiday) {
     if (editingDeveloperId) {
       const { data, error } = await supabase
         .from('developers')
-        .update({ name })
+        .update({ name, slack_user_id: slackUserId })
         .eq('id', editingDeveloperId)
-        .select('id, name')
+        .select('id, name, slack_user_id')
         .single()
 
       if (error) {
@@ -1345,8 +1348,8 @@ async function handleDeleteHoliday(holiday: Holiday) {
     } else {
       const { data, error } = await supabase
         .from('developers')
-        .insert({ name })
-        .select('id, name')
+        .insert({ name, slack_user_id: slackUserId })
+        .select('id, name, slack_user_id')
         .single()
 
       if (error) {
@@ -1364,6 +1367,7 @@ async function handleDeleteHoliday(holiday: Holiday) {
     }
 
     setDeveloperDraft('')
+    setDeveloperSlackIdDraft('')
     setEditingDeveloperId(null)
   }
 
@@ -2782,12 +2786,12 @@ async function handleUpdateTicketDetails(
             {isTicketAdmin && (
               <section className="developer-admin-panel">
                 <h2>Developer list</h2>
-                <p>Manage names available for new tickets and assignments. Changes here do not rewrite existing tickets.</p>
+                <p>Manage developer names and Slack member IDs used to @mention them in ticket alerts.</p>
                 {developerListReady ? (
                   <>
                     <form onSubmit={handleSaveDeveloper} className="developer-admin-form">
                       <label>
-                        {editingDeveloperId ? 'Replace developer name' : 'Add a developer'}
+                        {editingDeveloperId ? 'Edit developer' : 'Add a developer'}
                         <input
                           required
                           value={developerDraft}
@@ -2795,8 +2799,16 @@ async function handleUpdateTicketDetails(
                           placeholder="Developer name"
                         />
                       </label>
+                      <label>
+                        Slack member ID for mentions
+                        <input
+                          value={developerSlackIdDraft}
+                          onChange={(event) => setDeveloperSlackIdDraft(event.target.value)}
+                          placeholder="Slack member ID (e.g. U012ABCDEF)"
+                        />
+                      </label>
                       <button className="primary-button holiday-submit" type="submit">
-                        {editingDeveloperId ? 'Save replacement' : 'Add developer'}
+                        {editingDeveloperId ? 'Save developer' : 'Add developer'}
                       </button>
                       {editingDeveloperId && (
                         <button
@@ -2805,6 +2817,7 @@ async function handleUpdateTicketDetails(
                           onClick={() => {
                             setEditingDeveloperId(null)
                             setDeveloperDraft('')
+                            setDeveloperSlackIdDraft('')
                           }}
                         >
                           Cancel
@@ -2815,7 +2828,7 @@ async function handleUpdateTicketDetails(
                       <ul className="developer-admin-list">
                         {developers.map((developer) => (
                           <li key={developer.id}>
-                            <span>{developer.name}</span>
+                            <span>{developer.name}<small>{developer.slack_user_id ? "Slack ID linked" : "No Slack ID linked"}</small></span>
                             <div>
                               <button
                                 type="button"
@@ -2823,9 +2836,10 @@ async function handleUpdateTicketDetails(
                                 onClick={() => {
                                   setEditingDeveloperId(developer.id)
                                   setDeveloperDraft(developer.name)
+                                  setDeveloperSlackIdDraft(developer.slack_user_id ?? '')
                                 }}
                               >
-                                Replace
+                                Edit
                               </button>
                               <button
                                 type="button"
