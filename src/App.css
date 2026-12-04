@@ -15,6 +15,9 @@
 }
 
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -2208,7 +2211,9 @@ tbody tr:hover { background: #f8fafc; }
 }
 /* Infoneo branded header */
 .topbar {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 50;
   width: 100vw;
   margin: -28px 0 24px calc(50% - 50vw);
   border-bottom: 1px solid #211d3c;
@@ -2784,7 +2789,7 @@ body {
   min-height: 100vh;
   min-height: 100svh;
   flex-direction: column;
-  overflow: hidden;
+  overflow: clip;
   color: #f8f8ff;
   background:
     radial-gradient(ellipse at 67% 49%, rgba(83, 41, 157, 0.42), transparent 34%),
@@ -2821,14 +2826,22 @@ body {
 }
 
 .auth-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
   display: flex;
-  width: min(calc(100% - 72px), 1680px);
+  width: 100%;
   min-height: 112px;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
   margin: 0 auto;
+  padding-right: max(36px, calc((100% - 1320px) / 2));
+  padding-left: max(36px, calc((100% - 1320px) / 2));
   border-bottom: 1px solid rgba(203, 213, 255, 0.13);
+  background: rgba(8, 5, 31, 0.9);
+  box-shadow: 0 10px 28px rgba(2, 2, 22, 0.18);
+  backdrop-filter: blur(14px);
 }
 
 .auth-brand {
@@ -3200,7 +3213,7 @@ body {
 }
 
 @media (max-width: 960px) {
-  .auth-header,
+  .auth-header { padding-right: 24px; padding-left: 24px; }
   .auth-layout { width: min(calc(100% - 48px), 680px); }
 
   .auth-header { min-height: 92px; }
@@ -3220,9 +3233,8 @@ body {
 }
 
 @media (max-width: 600px) {
-  .auth-header,
+  .auth-header { min-height: 78px; padding-right: 18px; padding-left: 18px; }
   .auth-layout { width: calc(100% - 36px); }
-  .auth-header { min-height: 78px; }
   .auth-brand { gap: 12px; }
   .auth-brand > img { width: 108px; }
   .auth-brand-divider { height: 34px; }
