@@ -2899,7 +2899,7 @@ async function handleUpdateTicketDetails(
               <div>
                 <p className="eyebrow">Ticket overview</p>
                 <h2 id="dev-open-tickets-title">Dev wise open tickets</h2>
-                <p>Today and Backlog show active open work. Total open combines them. Actual and Reviewed SLA counts match their respective columns in the ticket list. Tickets for deleted or unknown developers are grouped under Unassigned.</p>
+
               </div>
               <button
                 className="icon-close-button"

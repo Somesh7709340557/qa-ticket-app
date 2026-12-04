@@ -51,86 +51,90 @@ export default function Auth() {
   }
 
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        display: 'grid',
-        placeItems: 'center',
-        padding: '24px',
-      }}
-    >
-      <form
-        onSubmit={handleSignIn}
-        style={{
-          display: 'grid',
-          gap: '16px',
-          width: '100%',
-          maxWidth: '400px',
-          padding: '28px',
-          border: '1px solid #e2e8f0',
-          borderRadius: '12px',
-          background: 'white',
-          color: '#172033',
-        }}
-      >
-        <div>
-          <h1 style={{ margin: '0 0 8px' }}>QA Ticket Management</h1>
-          <p style={{ margin: 0, color: '#64748b' }}>Sign in to continue.</p>
+    <main className="auth-page">
+      <header className="auth-header">
+        <div className="auth-brand">
+          <img src="/infoneo-logo.svg" alt="Infoneo Technologies" />
+          <span className="auth-brand-divider" aria-hidden="true" />
+          <span className="auth-product-name">
+            <span>TEAM QUALITY OPERATIONS</span>
+            <strong>Ticket Management</strong>
+          </span>
         </div>
+        <span className="auth-workspace-label"><i aria-hidden="true" /> Team workspace</span>
+      </header>
 
-        <label style={{ display: 'grid', gap: '6px' }}>
-          Email
-          <input
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </label>
-
-        <label style={{ display: 'grid', gap: '6px' }}>
-          Password
-          <input
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
-
-        {errorMessage && (
-          <p role="alert" style={{ margin: 0, color: '#b91c1c' }}>
-            {errorMessage}
+      <div className="auth-layout">
+        <section className="auth-intro" aria-labelledby="auth-intro-title">
+          <p className="auth-eyebrow">INFONEO · QUALITY OPERATIONS</p>
+          <h1 id="auth-intro-title">
+            Great service starts with
+            <span> clear ownership.</span>
+          </h1>
+          <p className="auth-intro-copy">
+            Keep tickets, service levels, and team work in view from one shared workspace.
           </p>
-        )}
-        {statusMessage && (
-          <p role="status" style={{ margin: 0, color: '#15803d' }}>
-            {statusMessage}
-          </p>
-        )}
+          <div className="auth-feature-list" aria-label="Workspace capabilities">
+            <span><b aria-hidden="true">✓</b> Ticket visibility</span>
+            <span><b aria-hidden="true">✓</b> SLA tracking</span>
+            <span><b aria-hidden="true">✓</b> Team coordination</span>
+          </div>
+        </section>
 
-        <button className="primary-button" type="submit" disabled={isLoading}>
-          {isLoading ? 'Signing in…' : 'Sign in'}
-        </button>
-        <button
-          type="button"
-          disabled={isLoading}
-          onClick={() => void handlePasswordResetRequest()}
-          style={{
-            justifySelf: 'center',
-            border: 0,
-            padding: '4px 8px',
-            background: 'transparent',
-            color: '#4f46e5',
-            font: 'inherit',
-            cursor: 'pointer',
-          }}
-        >
-          Forgot password?
-        </button>
-      </form>
+        <section className="auth-card-wrap" aria-label="Sign in to Ticket Management">
+          <form onSubmit={handleSignIn} className="auth-card">
+            <div className="auth-card-heading">
+              <span className="auth-card-kicker">YOUR WORKSPACE</span>
+              <h2>Welcome back</h2>
+              <p>Sign in with your work account to continue.</p>
+            </div>
+
+            <label className="auth-field">
+              <span>Email address</span>
+              <input
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="name@company.com"
+              />
+            </label>
+
+            <label className="auth-field">
+              <span>Password</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Enter your password"
+              />
+            </label>
+
+            {errorMessage && <p className="auth-message auth-error" role="alert">{errorMessage}</p>}
+            {statusMessage && <p className="auth-message auth-success" role="status">{statusMessage}</p>}
+
+            <button className="auth-submit" type="submit" disabled={isLoading}>
+              <span>{isLoading ? 'Signing in…' : 'Sign in'}</span>
+              {!isLoading && <span className="auth-submit-arrow" aria-hidden="true">→</span>}
+            </button>
+            <button
+              type="button"
+              className="auth-forgot"
+              disabled={isLoading}
+              onClick={() => void handlePasswordResetRequest()}
+            >
+              Forgot password?
+            </button>
+            <div className="auth-card-footer">
+              <span className="auth-lock" aria-hidden="true">✓</span>
+              For authorized team members
+            </div>
+          </form>
+        </section>
+      </div>
     </main>
   )
 }
