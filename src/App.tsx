@@ -77,6 +77,7 @@ type AssignedDateFilter =
 type DashboardMetricKey =
   | 'assigned'
   | 'open'
+  | 'onHold'
   | 'resolved'
   | 'withinSla'
   | 'slaViolated'
@@ -97,6 +98,7 @@ const dashboardMetricDefinitions: {
 }[] = [
   { key: 'assigned', label: 'Total assigned' },
   { key: 'open', label: 'Open' },
+  { key: 'onHold', label: 'On Hold / Business Pending' },
   { key: 'resolved', label: 'Resolved' },
   { key: 'withinSla', label: 'Within SLA' },
   { key: 'slaViolated', label: 'SLA violated' },
@@ -385,6 +387,7 @@ function App() {
 
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
+  const [isDevOpenTicketsOpen, setIsDevOpenTicketsOpen] = useState(false)
   const [importPreview, setImportPreview] = useState<ImportPreviewRow[]>([])
   const [importFileName, setImportFileName] = useState('')
   const [importError, setImportError] = useState('')
@@ -890,9 +893,18 @@ setHolidayDates(data.map((row) => row.holiday_date))
     return ticket.reviewedSlaOverride ?? getSlaStatusLabel(ticket)
   }
 
+  function isOpenTicket(ticket: Ticket) {
+    return ticket.status === 'Open' || ticket.status === 'In Progress'
+  }
+
+  function isOnHoldTicket(ticket: Ticket) {
+    return ticket.status === 'On Hold' || ticket.status === 'Business Pending'
+  }
+
   function matchesMetric(ticket: Ticket, key: DashboardMetricKey) {
     if (key === 'assigned') return true
-    if (key === 'open') return ticket.status !== 'Resolved'
+    if (key === 'open') return isOpenTicket(ticket)
+    if (key === 'onHold') return isOnHoldTicket(ticket)
     if (key === 'resolved') return ticket.status === 'Resolved'
     if (key === 'withinSla') return isWithinSla(ticket)
     return isSlaViolated(ticket)
@@ -901,7 +913,8 @@ setHolidayDates(data.map((row) => row.holiday_date))
   function getMetricCounts(dataset: Ticket[]): DashboardMetricCounts {
     return {
       assigned: dataset.length,
-      open: dataset.filter((ticket) => ticket.status !== 'Resolved').length,
+      open: dataset.filter(isOpenTicket).length,
+      onHold: dataset.filter(isOnHoldTicket).length,
       resolved: dataset.filter((ticket) => ticket.status === 'Resolved').length,
       withinSla: dataset.filter(isWithinSla).length,
       slaViolated: dataset.filter(isSlaViolated).length,
@@ -1079,6 +1092,62 @@ setHolidayDates(data.map((row) => row.holiday_date))
       ...tickets.map((ticket) => ticket.developer),
     ].filter(Boolean)),
   ).sort((a, b) => a.localeCompare(b))
+
+  const activeOpenTickets = tickets.filter(isOpenTicket)
+  const activeDeveloperNames = new Set(
+    developers.map((developer) => developer.name.trim()).filter(Boolean),
+  )
+  const getDeveloperSummaryName = (ticket: Ticket) => {
+    const ticketDeveloper = ticket.developer.trim()
+    return ticketDeveloper && activeDeveloperNames.has(ticketDeveloper)
+      ? ticketDeveloper
+      : 'Unassigned'
+  }
+  const hasUnassignedSummaryTickets = tickets.some((ticket) =>
+    getDeveloperSummaryName(ticket) === 'Unassigned' &&
+    (isOpenTicket(ticket) ||
+      isSlaViolated(ticket) ||
+      getReviewedSlaStatusLabel(ticket) === 'SLA Violated'),
+  )
+  const openTicketDeveloperNames = Array.from(new Set([
+    ...activeDeveloperNames,
+    ...(hasUnassignedSummaryTickets ? ['Unassigned'] : []),
+  ])).sort((a, b) => a.localeCompare(b))
+  const developerOpenTicketSummary = openTicketDeveloperNames.map((developerName) => {
+    const developerTickets = tickets.filter(
+      (ticket) => getDeveloperSummaryName(ticket) === developerName,
+    )
+    const developerOpenTickets = activeOpenTickets.filter(
+      (ticket) => getDeveloperSummaryName(ticket) === developerName,
+    )
+    const todayCount = developerOpenTickets.filter(isAssignedToday).length
+
+    return {
+      developer: developerName,
+      today: todayCount,
+      backlog: developerOpenTickets.length - todayCount,
+      open: developerOpenTickets.length,
+      actualSlaViolated: developerTickets.filter(isSlaViolated).length,
+      reviewedSlaViolated: developerTickets.filter(
+        (ticket) => getReviewedSlaStatusLabel(ticket) === 'SLA Violated',
+      ).length,
+    }
+  }).sort((a, b) =>
+    b.backlog - a.backlog ||
+    b.actualSlaViolated - a.actualSlaViolated ||
+    b.reviewedSlaViolated - a.reviewedSlaViolated ||
+    a.developer.localeCompare(b.developer),
+  )
+  const developerOpenTicketTotals = developerOpenTicketSummary.reduce(
+    (totals, row) => ({
+      today: totals.today + row.today,
+      backlog: totals.backlog + row.backlog,
+      open: totals.open + row.open,
+      actualSlaViolated: totals.actualSlaViolated + row.actualSlaViolated,
+      reviewedSlaViolated: totals.reviewedSlaViolated + row.reviewedSlaViolated,
+    }),
+    { today: 0, backlog: 0, open: 0, actualSlaViolated: 0, reviewedSlaViolated: 0 },
+  )
 
   const importableTicketCount = importPreview.filter(
     (row) => row.ticket && row.errors.length === 0 && !row.duplicate,
@@ -2439,6 +2508,13 @@ async function handleUpdateTicketDetails(
   >
     ⇩ Export Excel ({filteredTickets.length})
   </button>
+  <button
+    className="secondary-button dev-open-tickets-button"
+    type="button"
+    onClick={() => setIsDevOpenTicketsOpen(true)}
+  >
+    Dev wise open tickets
+  </button>
   </div>
   </div>
 
@@ -2495,6 +2571,73 @@ async function handleUpdateTicketDetails(
   </div>
 </header>
 
+      {isDevOpenTicketsOpen && (
+        <div
+          className="dev-open-tickets-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setIsDevOpenTicketsOpen(false)
+          }}
+        >
+          <section
+            className="dev-open-tickets-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dev-open-tickets-title"
+          >
+            <header className="dev-open-tickets-header">
+              <div>
+                <p className="eyebrow">Ticket overview</p>
+                <h2 id="dev-open-tickets-title">Dev wise open tickets</h2>
+                <p>Today and Backlog show active open work. Total open combines them. Actual and Reviewed SLA counts match their respective columns in the ticket list. Tickets for deleted or unknown developers are grouped under Unassigned.</p>
+              </div>
+              <button
+                className="icon-close-button"
+                type="button"
+                aria-label="Close developer open tickets"
+                onClick={() => setIsDevOpenTicketsOpen(false)}
+              >
+                ×
+              </button>
+            </header>
+            <div className="dev-open-tickets-table-wrap">
+              <table className="dev-open-tickets-table">
+                <thead>
+                  <tr>
+                    <th>Developer</th>
+                    <th>Total open tickets</th>
+                    <th>Today’s open tickets</th>
+                    <th>Backlog open tickets</th>
+                    <th>Actual SLA violated</th>
+                    <th>Reviewed SLA violated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {developerOpenTicketSummary.length > 0 ? developerOpenTicketSummary.map((row) => (
+                    <tr key={row.developer}>
+                      <th scope="row">{row.developer}</th>
+                      <td><span className="dev-open-count dev-open-count-total">{row.open}</span></td>
+                      <td><span className="dev-open-count dev-open-count-today">{row.today}</span></td>
+                      <td><span className="dev-open-count dev-open-count-backlog">{row.backlog}</span></td>
+                      <td><span className="dev-open-count dev-open-count-sla">{row.actualSlaViolated}</span></td>
+                      <td><span className="dev-open-count dev-open-count-reviewed">{row.reviewedSlaViolated}</span></td>
+                    </tr>
+                  )) : (
+                    <tr><td className="dev-open-tickets-empty" colSpan={6}>No developers or open tickets to show.</td></tr>
+                  )}
+                  <tr className="dev-open-tickets-total-row">
+                    <th scope="row">Total</th>
+                    <td><span className="dev-open-count dev-open-count-total">{developerOpenTicketTotals.open}</span></td>
+                    <td><span className="dev-open-count dev-open-count-today">{developerOpenTicketTotals.today}</span></td>
+                    <td><span className="dev-open-count dev-open-count-backlog">{developerOpenTicketTotals.backlog}</span></td>
+                    <td><span className="dev-open-count dev-open-count-sla">{developerOpenTicketTotals.actualSlaViolated}</span></td>
+                    <td><span className="dev-open-count dev-open-count-reviewed">{developerOpenTicketTotals.reviewedSlaViolated}</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      )}
       <section className="sla-penalty-panel" aria-labelledby="sla-penalty-heading">
         <div className="sla-penalty-heading">
           <p className="eyebrow">
