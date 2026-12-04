@@ -79,6 +79,13 @@ export default function Auth() {
             <span><b aria-hidden="true">✓</b> SLA tracking</span>
             <span><b aria-hidden="true">✓</b> Team coordination</span>
           </div>
+          <div className="auth-contribution">
+            <span className="auth-contribution-mark" aria-hidden="true">✦</span>
+            <div className="auth-contribution-copy">
+              <p>Designed &amp; built by <strong>Somesh Landge</strong></p>
+              <span>Quality Analyst</span>
+            </div>
+          </div>
         </section>
 
         <section className="auth-card-wrap" aria-label="Sign in to Ticket Management">
