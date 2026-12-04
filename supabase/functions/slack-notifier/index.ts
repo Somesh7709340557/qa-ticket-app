@@ -140,6 +140,51 @@ function buildSlackMessage(
   ].join('\n')
 }
 
+function buildAssignmentDmMessage(notification: SlackNotification) {
+  return [
+    '*A ticket has been assigned to you*',
+    '*Ticket ID:* ' + escapeSlackText(notification.ticket_id),
+    '*Scheme:* ' + escapeSlackText(notification.scheme),
+    '*Priority:* ' + escapeSlackText(notification.priority),
+    '*Remark:* Assigned ticket',
+  ].join('\n')
+}
+
+async function sendSlackDirectMessage(
+  token: string,
+  userId: string,
+  message: string,
+) {
+  const openResponse = await fetch('https://slack.com/api/conversations.open', {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer ' + token,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ users: userId }),
+  })
+  const openResult = await openResponse.json()
+  if (!openResponse.ok || !openResult.ok || !openResult.channel?.id) {
+    throw new Error('Slack could not open the developer DM: ' + (openResult.error || 'unknown error'))
+  }
+
+  const messageResponse = await fetch('https://slack.com/api/chat.postMessage', {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer ' + token,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      channel: openResult.channel.id,
+      text: message,
+    }),
+  })
+  const messageResult = await messageResponse.json()
+  if (!messageResponse.ok || !messageResult.ok) {
+    throw new Error('Slack could not send the developer DM: ' + (messageResult.error || 'unknown error'))
+  }
+}
+
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405)
 
@@ -150,6 +195,7 @@ Deno.serve(async (request) => {
   }
 
   const slackWebhookUrl = Deno.env.get('SLACK_WEBHOOK_URL')
+  const slackBotToken = Deno.env.get('SLACK_BOT_TOKEN')
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const secretKeysValue = Deno.env.get('SUPABASE_SECRET_KEYS')
   if (!slackWebhookUrl) return jsonResponse({ error: 'Slack notifier is not configured' }, 500)
@@ -297,12 +343,52 @@ Deno.serve(async (request) => {
     let failed = 0
     for (const notification of claimedNotifications) {
       try {
-        const response = await fetch(slackWebhookUrl, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ text: buildSlackMessage(notification, developerSlackIds) }),
-        })
-        if (!response.ok) throw new Error(`Slack returned HTTP ${response.status}`)
+        const { data: deliveryState, error: deliveryStateError } = await supabaseAdmin
+          .from('slack_notification_outbox')
+          .select('channel_delivered_at, dm_delivered_at')
+          .eq('id', notification.id)
+          .single()
+        if (deliveryStateError) throw deliveryStateError
+
+        if (!deliveryState.channel_delivered_at) {
+          const response = await fetch(slackWebhookUrl, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ text: buildSlackMessage(notification, developerSlackIds) }),
+          })
+          if (!response.ok) throw new Error('Slack returned HTTP ' + response.status)
+
+          const { error: channelMarkError } = await supabaseAdmin
+            .from('slack_notification_outbox')
+            .update({ channel_delivered_at: new Date().toISOString() })
+            .eq('id', notification.id)
+          if (channelMarkError) throw channelMarkError
+        }
+
+        if (notification.event_type === 'ticket_assigned' && !deliveryState.dm_delivered_at) {
+          const normalizedDeveloper = (notification.developer || '').trim().toLowerCase()
+          const rawSlackId = normalizedDeveloper ? developerSlackIds.get(normalizedDeveloper) : null
+          const slackUserId = rawSlackId && /^[UW][A-Z0-9]+$/i.test(rawSlackId)
+            ? rawSlackId.toUpperCase()
+            : null
+
+          if (slackUserId) {
+            if (!slackBotToken) throw new Error('Slack bot token is not configured for assignment DMs.')
+            await sendSlackDirectMessage(
+              slackBotToken,
+              slackUserId,
+              buildAssignmentDmMessage(notification),
+            )
+
+            const { error: dmMarkError } = await supabaseAdmin
+              .from('slack_notification_outbox')
+              .update({ dm_delivered_at: new Date().toISOString() })
+              .eq('id', notification.id)
+            if (dmMarkError) throw dmMarkError
+          } else {
+            console.warn('Slack assignment DM skipped because no valid Slack member ID is saved for developer:', notification.developer)
+          }
+        }
 
         const { error } = await supabaseAdmin.rpc('complete_slack_notification', {
           p_notification_id: notification.id,
