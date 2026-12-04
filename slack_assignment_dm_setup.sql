@@ -15,4 +15,4 @@ where delivered_at is not null
 comment on column public.slack_notification_outbox.channel_delivered_at is
   'When the notification was delivered to the configured Slack channel.';
 comment on column public.slack_notification_outbox.dm_delivered_at is
-  'When an assignment notification was delivered to the assigned developer DM.';
+  'When the notification was delivered to the assigned developer DM.';

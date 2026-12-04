@@ -140,14 +140,8 @@ function buildSlackMessage(
   ].join('\n')
 }
 
-function buildAssignmentDmMessage(notification: SlackNotification) {
-  return [
-    '*A ticket has been assigned to you*',
-    '*Ticket ID:* ' + escapeSlackText(notification.ticket_id),
-    '*Scheme:* ' + escapeSlackText(notification.scheme),
-    '*Priority:* ' + escapeSlackText(notification.priority),
-    '*Remark:* Assigned ticket',
-  ].join('\n')
+function buildDeveloperDmMessage(notification: SlackNotification) {
+  return buildSlackMessage(notification, new Map())
 }
 
 async function sendSlackDirectMessage(
@@ -365,7 +359,7 @@ Deno.serve(async (request) => {
           if (channelMarkError) throw channelMarkError
         }
 
-        if (notification.event_type === 'ticket_assigned' && !deliveryState.dm_delivered_at) {
+        if (!deliveryState.dm_delivered_at) {
           const normalizedDeveloper = (notification.developer || '').trim().toLowerCase()
           const rawSlackId = normalizedDeveloper ? developerSlackIds.get(normalizedDeveloper) : null
           const slackUserId = rawSlackId && /^[UW][A-Z0-9]+$/i.test(rawSlackId)
@@ -373,11 +367,11 @@ Deno.serve(async (request) => {
             : null
 
           if (slackUserId) {
-            if (!slackBotToken) throw new Error('Slack bot token is not configured for assignment DMs.')
+            if (!slackBotToken) throw new Error('Slack bot token is not configured for developer DMs.')
             await sendSlackDirectMessage(
               slackBotToken,
               slackUserId,
-              buildAssignmentDmMessage(notification),
+              buildDeveloperDmMessage(notification),
             )
 
             const { error: dmMarkError } = await supabaseAdmin
@@ -386,7 +380,7 @@ Deno.serve(async (request) => {
               .eq('id', notification.id)
             if (dmMarkError) throw dmMarkError
           } else {
-            console.warn('Slack assignment DM skipped because no valid Slack member ID is saved for developer:', notification.developer)
+            console.warn('Slack DM skipped because no valid Slack member ID is saved for developer:', notification.developer)
           }
         }
 
