@@ -362,6 +362,7 @@ function App() {
   const [slackNotificationsEnabled, setSlackNotificationsEnabled] = useState<boolean | null>(null)
   const [slackNotificationsSaving, setSlackNotificationsSaving] = useState(false)
   const [slackNotificationsError, setSlackNotificationsError] = useState('')
+  const [schedulerHistoryClearing, setSchedulerHistoryClearing] = useState(false)
 
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null)
   const [slaReviewTicket, setSlaReviewTicket] = useState<Ticket | null>(null)
@@ -543,6 +544,38 @@ const [editingHolidayId, setEditingHolidayId] = useState<string | null>(null)
     }
   }
 
+  async function handleClearSchedulerHistory() {
+    if (!isTicketAdmin || schedulerHistoryClearing) return
+
+    const confirmed = window.confirm(
+      'Clear all stored scheduler run history now? This also stops the daily history-cleanup job. Slack and Teams notification jobs will keep running. New run history will accumulate until you clear it again.',
+    )
+    if (!confirmed) return
+
+    setSchedulerHistoryClearing(true)
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        'scheduler-history-cleanup',
+        { body: {} },
+      )
+
+      if (error) throw error
+
+      const removedCount = Number(data?.deleted_run_records ?? 0)
+      setTicketDetailsToast({
+        title: 'Scheduler history cleared',
+        message:
+          'Removed ' +
+          removedCount.toLocaleString() +
+          ' run records. Slack and Teams notifications remain active; new history will accumulate until the next manual cleanup.',
+      })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Please try again.'
+      alert('Scheduler history could not be cleared: ' + message)
+    } finally {
+      setSchedulerHistoryClearing(false)
+    }
+  }
   useEffect(() => {
   const intervalId = window.setInterval(() => {
     setCurrentTime(Date.now())
@@ -2520,6 +2553,17 @@ async function handleUpdateTicketDetails(
 
   <div className="header-account-actions">
     {isTicketAdmin && (
+      <>
+        <button
+          className="scheduler-history-clear-button"
+          type="button"
+          disabled={schedulerHistoryClearing}
+          title="Remove scheduler run history; notification schedules and ticket records stay intact"
+          onClick={() => void handleClearSchedulerHistory()}
+        >
+          <span aria-hidden="true">{schedulerHistoryClearing ? '…' : '⌫'}</span>
+          {schedulerHistoryClearing ? 'Clearing history…' : 'Clear scheduler history'}
+        </button>
       <div className="slack-alert-control">
         <div className="slack-alert-copy">
           <strong>Slack alerts</strong>
@@ -2557,6 +2601,7 @@ async function handleUpdateTicketDetails(
           </span>
         )}
       </div>
+      </>
     )}
     <button
       className="header-signout-button"

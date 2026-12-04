@@ -1,0 +1,8 @@
+[functions.slack-notifier]
+verify_jwt = false
+
+[functions.teams-resolution-notifier]
+verify_jwt = false
+
+[functions.scheduler-history-cleanup]
+verify_jwt = false

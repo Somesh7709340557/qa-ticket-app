@@ -121,6 +121,40 @@
   flex-wrap: wrap;
 }
 
+.scheduler-history-clear-button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #fed7aa;
+  border-radius: 9px;
+  padding: 8px 12px;
+  background: linear-gradient(135deg, #fff7ed, #ffedd5);
+  color: #9a3412;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.scheduler-history-clear-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #ffedd5;
+  box-shadow: 0 5px 12px rgba(154, 52, 18, 0.12);
+}
+
+.scheduler-history-clear-button:focus-visible {
+  outline: 3px solid rgba(249, 115, 22, 0.28);
+  outline-offset: 2px;
+}
+
+.scheduler-history-clear-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
 .slack-alert-control {
   display: flex;
   align-items: center;
