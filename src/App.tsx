@@ -358,6 +358,12 @@ function App() {
   })
   const isTicketAdmin =
     session?.user.email?.toLowerCase() === 'ncgtc.support@infoneo.in'
+  const preferenceTabs = [
+    { id: 'developers', label: 'Developer list', adminOnly: true },
+    { id: 'holidays', label: 'Holiday calendar', adminOnly: false },
+    { id: 'slack', label: 'Slack notifications', adminOnly: true },
+    { id: 'cleanup', label: 'CleanUp', adminOnly: true },
+  ] as const
   const [authLoading, setAuthLoading] = useState(true)
   const [slackNotificationsEnabled, setSlackNotificationsEnabled] = useState<boolean | null>(null)
   const [slackNotificationsSaving, setSlackNotificationsSaving] = useState(false)
@@ -389,6 +395,8 @@ function App() {
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
   const [isDevOpenTicketsOpen, setIsDevOpenTicketsOpen] = useState(false)
+  const [isPreferencesOpen, setIsPreferencesOpen] = useState(false)
+  const [preferencesTab, setPreferencesTab] = useState<'developers' | 'holidays' | 'slack' | 'cleanup'>('developers')
   const [importPreview, setImportPreview] = useState<ImportPreviewRow[]>([])
   const [importFileName, setImportFileName] = useState('')
   const [importError, setImportError] = useState('')
@@ -2500,7 +2508,14 @@ async function handleUpdateTicketDetails(
       )}
       <header className="topbar">
   <div className="dashboard-brand">
-    <p className="eyebrow">INFONEO TEAM QUALITY OPERATIONS</p>
+    <div className="brand-identity">
+      <img className="brand-logo" src="/infoneo-logo.svg" alt="Infoneo Technologies" />
+      <span className="brand-identity-divider" aria-hidden="true" />
+      <div className="brand-copy">
+        <p className="eyebrow">TEAM QUALITY OPERATIONS</p>
+        <p className="brand-product-label">Ticket Management</p>
+      </div>
+    </div>
     <div className="header-primary-actions">
   <button
     className="primary-button"
@@ -2552,57 +2567,19 @@ async function handleUpdateTicketDetails(
   </div>
 
   <div className="header-account-actions">
-    {isTicketAdmin && (
-      <>
-        <button
-          className="scheduler-history-clear-button"
-          type="button"
-          disabled={schedulerHistoryClearing}
-          title="Remove scheduler run history; notification schedules and ticket records stay intact"
-          onClick={() => void handleClearSchedulerHistory()}
-        >
-          <span aria-hidden="true">{schedulerHistoryClearing ? '…' : '⌫'}</span>
-          {schedulerHistoryClearing ? 'Clearing history…' : 'Clear scheduler history'}
-        </button>
-      <div className="slack-alert-control">
-        <div className="slack-alert-copy">
-          <strong>Slack alerts</strong>
-          <span aria-live="polite">
-            {slackNotificationsEnabled === null
-              ? 'Checking status...'
-              : slackNotificationsEnabled
-                ? 'On'
-                : 'Off'}
-          </span>
-        </div>
-        <button
-          className="slack-alert-switch"
-          type="button"
-          role="switch"
-          aria-checked={slackNotificationsEnabled ?? false}
-          aria-label={
-            slackNotificationsEnabled
-              ? 'Turn Slack notifications off'
-              : 'Turn Slack notifications on'
-          }
-          title={
-            slackNotificationsEnabled
-              ? 'Pause all Slack notifications'
-              : 'Resume Slack notifications'
-          }
-          disabled={slackNotificationsEnabled === null || slackNotificationsSaving}
-          onClick={() => void handleSlackNotificationsToggle()}
-        >
-          <span aria-hidden="true" />
-        </button>
-        {slackNotificationsError && (
-          <span className="slack-alert-error" role="alert">
-            {slackNotificationsError}
-          </span>
-        )}
-      </div>
-      </>
-    )}
+    <button
+      className="manage-preferences-button"
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={isPreferencesOpen}
+      onClick={() => {
+        setPreferencesTab(isTicketAdmin ? 'developers' : 'holidays')
+        setIsPreferencesOpen(true)
+      }}
+    >
+      <span aria-hidden="true">⚙</span>
+      Manage preferences
+    </button>
     <button
       className="header-signout-button"
     type="button"
@@ -2616,280 +2593,141 @@ async function handleUpdateTicketDetails(
   </div>
 </header>
 
-      {isDevOpenTicketsOpen && (
+      {isPreferencesOpen && (
         <div
-          className="dev-open-tickets-backdrop"
+          className="preferences-backdrop"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setIsDevOpenTicketsOpen(false)
+            if (event.target === event.currentTarget) setIsPreferencesOpen(false)
           }}
         >
           <section
-            className="dev-open-tickets-dialog"
+            className="preferences-dialog"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="dev-open-tickets-title"
+            aria-labelledby="preferences-dialog-title"
           >
-            <header className="dev-open-tickets-header">
+            <header className="preferences-dialog-header">
               <div>
-                <p className="eyebrow">Ticket overview</p>
-                <h2 id="dev-open-tickets-title">Dev wise open tickets</h2>
-                <p>Today and Backlog show active open work. Total open combines them. Actual and Reviewed SLA counts match their respective columns in the ticket list. Tickets for deleted or unknown developers are grouped under Unassigned.</p>
+                <p className="eyebrow">TEAM SETTINGS</p>
+                <h2 id="preferences-dialog-title">Manage preferences</h2>
+                <p>Manage shared ticketing settings and calendars.</p>
               </div>
               <button
-                className="icon-close-button"
+                className="preferences-close-button"
                 type="button"
-                aria-label="Close developer open tickets"
-                onClick={() => setIsDevOpenTicketsOpen(false)}
+                aria-label="Close preferences"
+                onClick={() => setIsPreferencesOpen(false)}
               >
                 ×
               </button>
             </header>
-            <div className="dev-open-tickets-table-wrap">
-              <table className="dev-open-tickets-table">
-                <thead>
-                  <tr>
-                    <th>Developer</th>
-                    <th>Total open tickets</th>
-                    <th>Today’s open tickets</th>
-                    <th>Backlog open tickets</th>
-                    <th>Actual SLA violated</th>
-                    <th>Reviewed SLA violated</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {developerOpenTicketSummary.length > 0 ? developerOpenTicketSummary.map((row) => (
-                    <tr key={row.developer}>
-                      <th scope="row">{row.developer}</th>
-                      <td><span className="dev-open-count dev-open-count-total">{row.open}</span></td>
-                      <td><span className="dev-open-count dev-open-count-today">{row.today}</span></td>
-                      <td><span className="dev-open-count dev-open-count-backlog">{row.backlog}</span></td>
-                      <td><span className="dev-open-count dev-open-count-sla">{row.actualSlaViolated}</span></td>
-                      <td><span className="dev-open-count dev-open-count-reviewed">{row.reviewedSlaViolated}</span></td>
-                    </tr>
-                  )) : (
-                    <tr><td className="dev-open-tickets-empty" colSpan={6}>No developers or open tickets to show.</td></tr>
-                  )}
-                  <tr className="dev-open-tickets-total-row">
-                    <th scope="row">Total</th>
-                    <td><span className="dev-open-count dev-open-count-total">{developerOpenTicketTotals.open}</span></td>
-                    <td><span className="dev-open-count dev-open-count-today">{developerOpenTicketTotals.today}</span></td>
-                    <td><span className="dev-open-count dev-open-count-backlog">{developerOpenTicketTotals.backlog}</span></td>
-                    <td><span className="dev-open-count dev-open-count-sla">{developerOpenTicketTotals.actualSlaViolated}</span></td>
-                    <td><span className="dev-open-count dev-open-count-reviewed">{developerOpenTicketTotals.reviewedSlaViolated}</span></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </div>
-      )}
-      <section className="sla-penalty-panel" aria-labelledby="sla-penalty-heading">
-        <div className="sla-penalty-heading">
-          <p className="eyebrow">
-            {penaltyPeriodLabel} · {new Intl.DateTimeFormat('en-IN', {
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
-              timeZone: 'Asia/Kolkata',
-            }).format(new Date())}
-          </p>
-          <h2 id="sla-penalty-heading">SLA penalty summary</h2>
-          <span className="sla-penalty-caption">Based on Reviewed SLA</span>
-        </div>
 
-        <div className="sla-penalty-grid">
-          <button
-            type="button"
-            className={`sla-penalty-metric is-clickable${reviewedSlaFilter === 'Within SLA' ? ' selected' : ''}`}
-            aria-pressed={reviewedSlaFilter === 'Within SLA'}
-            onClick={() => selectReviewedSlaFilter('Within SLA')}
-          >
-            <span>Within SLA <small>(A)</small></span>
-            <strong>{penaltyWithinSlaCount}</strong>
-          </button>
-          <button
-            type="button"
-            className={`sla-penalty-metric is-clickable${reviewedSlaFilter === 'SLA Violated' ? ' selected' : ''}`}
-            aria-pressed={reviewedSlaFilter === 'SLA Violated'}
-            onClick={() => selectReviewedSlaFilter('SLA Violated')}
-          >
-            <span>SLA violated <small>(B)</small></span>
-            <strong>{penaltyViolatedCount}</strong>
-          </button>
-          <button
-            type="button"
-            className={`sla-penalty-metric is-clickable${reviewedSlaFilter === 'Not classified' ? ' selected' : ''}`}
-            aria-pressed={reviewedSlaFilter === 'Not classified'}
-            onClick={() => selectReviewedSlaFilter('Not classified')}
-          >
-            <span>Unresolved / unclassified <small>(C)</small></span>
-            <strong>{penaltyNotClassifiedCount}</strong>
-          </button>
-          <button
-            type="button"
-            className="sla-penalty-metric is-clickable"
-            aria-label={`Total tickets: ${penaltyAssignedCount}. Clear SLA penalty filters.`}
-            onClick={() => selectReviewedSlaFilter(null)}
-          >
-            <span>Total tickets <small>(D)</small></span>
-            <strong>{penaltyAssignedCount}</strong>
-          </button>
-          <div className="sla-penalty-metric">
-            <span>Classified tickets <small>(E)</small></span>
-            <strong>{penaltyResolvedCount}</strong>
-          </div>
-          <div className="sla-penalty-metric">
-            <span>Resolution compliance <small>(F)</small></span>
-            <strong>{penaltyResolutionRate === null ? '—' : `${penaltyResolutionRate.toFixed(2)}%`}</strong>
-          </div>
-          <div className="sla-penalty-metric">
-            <span>Service level target <small>(G)</small></span>
-            <strong>{serviceLevelTargetPercent.toFixed(2)}%</strong>
-          </div>
-          <div className="sla-penalty-metric">
-            <span>Shortfall <small>(H)</small></span>
-            <strong>{penaltyShortfall === null ? '—' : `${penaltyShortfall.toFixed(2)}%`}</strong>
-          </div>
-          <div className="sla-penalty-metric penalty-rate-card">
-            <span>Penalty</span>
-            <strong>{penaltyPercent === null ? '—' : `${penaltyPercent}%`}</strong>
-          </div>
-        </div>
-
-      </section>
-
-      <section className="actual-sla-panel" aria-labelledby="actual-sla-heading">
-        <div className="actual-sla-heading">
-          <h2 id="actual-sla-heading">Actual SLA calculation</h2>
-          <span>Based on actual SLA due and resolution times · Same assigned date filter</span>
-        </div>
-        <div className="actual-sla-metrics">
-          <button
-            type="button"
-            className={`actual-sla-metric is-clickable${actualSlaFilter === 'Within SLA' ? ' selected' : ''}`}
-            aria-pressed={actualSlaFilter === 'Within SLA'}
-            title="Click to filter by actual Within SLA tickets"
-            onClick={() => selectActualSlaFilter('Within SLA')}
-          >
-            <span>Within SLA <small>(A)</small></span>
-            <strong>{actualSlaWithinCount}</strong>
-          </button>
-          <button
-            type="button"
-            className={`actual-sla-metric is-clickable${actualSlaFilter === 'SLA Violated' ? ' selected' : ''}`}
-            aria-pressed={actualSlaFilter === 'SLA Violated'}
-            title="Click to filter by actual SLA violated tickets"
-            onClick={() => selectActualSlaFilter('SLA Violated')}
-          >
-            <span>SLA violated <small>(B)</small></span>
-            <strong>{actualSlaViolatedCount}</strong>
-          </button>
-          <button
-            type="button"
-            className={`actual-sla-metric is-clickable${actualSlaFilter === 'Not classified' ? ' selected' : ''}`}
-            aria-pressed={actualSlaFilter === 'Not classified'}
-            title="Click to filter by actual unresolved or unclassified tickets"
-            onClick={() => selectActualSlaFilter('Not classified')}
-          >
-            <span>Unresolved / unclassified <small>(C)</small></span>
-            <strong>{actualSlaUnclassifiedCount}</strong>
-          </button>
-          <div className="actual-sla-metric">
-            <span>Total tickets <small>(D)</small></span>
-            <strong>{penaltyTickets.length}</strong>
-          </div>
-          <div className="actual-sla-metric">
-            <span>Classified tickets <small>(E)</small></span>
-            <strong>{actualSlaClassifiedCount}</strong>
-          </div>
-          <div className="actual-sla-metric">
-            <span>Resolution compliance <small>(F)</small></span>
-            <strong>{actualSlaCompliance === null ? '—' : `${actualSlaCompliance.toFixed(2)}%`}</strong>
-          </div>
-          <div className="actual-sla-metric">
-            <span>Service level target <small>(G)</small></span>
-            <strong>{serviceLevelTargetPercent.toFixed(2)}%</strong>
-          </div>
-          <div className="actual-sla-metric">
-            <span>Shortfall <small>(H)</small></span>
-            <strong>{actualSlaShortfall === null ? '—' : `${actualSlaShortfall.toFixed(2)}%`}</strong>
-          </div>
-          <div className="actual-sla-metric actual-sla-penalty">
-            <span>Penalty</span>
-            <strong>{actualSlaPenaltyPercent === null ? '—' : `${actualSlaPenaltyPercent}%`}</strong>
-          </div>
-        </div>
-        <p className="sla-penalty-bands">
-          E = D − C · Compliance = A ÷ E · No shortfall = 0% penalty ·
-          {' '}Shortfall bands: ≤1% = 1% · &gt;1–3% = 3% · &gt;3–5% = 5% ·
-          {' '}&gt;5–6% = 7% · &gt;6–8% = 9% · &gt;8% = 10% · Click A, B, or C to filter tickets.
-        </p>
-      </section>
-      <div className="dashboard-layout">
-        <aside className="dashboard-left">
-          {renderMetricComparisonPanel()}
-          <aside className="dashboard-right">
-            <section className="date-filter-panel">
-              <div className="assigned-date-range">
-                <label>
-                  From
-                  <input
-                    type="date"
-                    aria-label="Assigned date from"
-                    value={assignedDateFrom}
-                    max={assignedDateTo || undefined}
-                    onChange={(event) => {
-                      setAssignedDateFrom(event.target.value)
-                      setAssignedDateFilter('all')
-                      setDashboardMetricSelection((current) =>
-                        current?.period === 'today' ? null : current,
-                      )
-                    }}
-                  />
-                </label>
-                <label>
-                  To
-                  <input
-                    type="date"
-                    aria-label="Assigned date to"
-                    value={assignedDateTo}
-                    min={assignedDateFrom || undefined}
-                    onChange={(event) => {
-                      setAssignedDateTo(event.target.value)
-                      setAssignedDateFilter('all')
-                      setDashboardMetricSelection((current) =>
-                        current?.period === 'today' ? null : current,
-                      )
-                    }}
-                  />
-                </label>
-              </div>
-              {assignedDateRangeInvalid && (
-                <p className="assigned-date-range-error">From date must be on or before To date.</p>
-              )}
-              <h2>Filter by assigned date</h2>
-              <div className="date-filter-list">
-                {assignedDateOptions.map((option) => (
+            <div className="preferences-tabs" role="tablist" aria-label="Manage preferences">
+              {preferenceTabs
+                .filter((tab) => !tab.adminOnly || isTicketAdmin)
+                .map((tab) => (
                   <button
-                    key={option.value}
+                    key={tab.id}
+                    id={'preferences-tab-' + tab.id}
+                    className={'preferences-tab' + (preferencesTab === tab.id ? ' selected' : '')}
                     type="button"
-                    className={`date-filter-button${!hasCustomAssignedDateRange && assignedDateFilter === option.value ? ' selected' : ''}`}
-                    aria-pressed={!hasCustomAssignedDateRange && assignedDateFilter === option.value}
-                    onClick={() => {
-                      setAssignedDateFrom('')
-                      setAssignedDateTo('')
-                      setAssignedDateFilter(option.value)
-                      setDashboardMetricSelection((current) =>
-                        current?.period === 'today' ? null : current,
-                      )
-                    }}
+                    role="tab"
+                    aria-selected={preferencesTab === tab.id}
+                    aria-controls="preferences-tabpanel"
+                    tabIndex={preferencesTab === tab.id ? 0 : -1}
+                    onClick={() => setPreferencesTab(tab.id)}
                   >
-                    {option.label}
+                    {tab.label}
                   </button>
                 ))}
-              </div>
-            </section>
+            </div>
 
+            <div
+              className="preferences-content"
+              id="preferences-tabpanel"
+              role="tabpanel"
+              aria-labelledby={'preferences-tab-' + preferencesTab}
+            >
+              {preferencesTab === 'developers' && isTicketAdmin && (
+              <section className="developer-admin-panel">
+                <h2>Developer list</h2>
+                <p>Manage developer names and Slack member IDs used to @mention them in ticket alerts.</p>
+                {developerListReady ? (
+                  <>
+                    <form onSubmit={handleSaveDeveloper} className="developer-admin-form">
+                      <label>
+                        {editingDeveloperId ? 'Edit developer' : 'Add a developer'}
+                        <input
+                          required
+                          value={developerDraft}
+                          onChange={(event) => setDeveloperDraft(event.target.value)}
+                          placeholder="Developer name"
+                        />
+                      </label>
+                      <label>
+                        Slack member ID for mentions
+                        <input
+                          value={developerSlackIdDraft}
+                          onChange={(event) => setDeveloperSlackIdDraft(event.target.value)}
+                          placeholder="Slack member ID (e.g. U012ABCDEF)"
+                        />
+                      </label>
+                      <button className="primary-button holiday-submit" type="submit">
+                        {editingDeveloperId ? 'Save developer' : 'Add developer'}
+                      </button>
+                      {editingDeveloperId && (
+                        <button
+                          type="button"
+                          className="secondary-button"
+                          onClick={() => {
+                            setEditingDeveloperId(null)
+                            setDeveloperDraft('')
+                            setDeveloperSlackIdDraft('')
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </form>
+                    {developers.length > 0 ? (
+                      <ul className="developer-admin-list">
+                        {developers.map((developer) => (
+                          <li key={developer.id}>
+                            <span>{developer.name}<small>{developer.slack_user_id ? "Slack ID linked" : "No Slack ID linked"}</small></span>
+                            <div>
+                              <button
+                                type="button"
+                                className="text-button"
+                                onClick={() => {
+                                  setEditingDeveloperId(developer.id)
+                                  setDeveloperDraft(developer.name)
+                                  setDeveloperSlackIdDraft(developer.slack_user_id ?? '')
+                                }}
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                className="text-button danger"
+                                onClick={() => void handleRemoveDeveloper(developer)}
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="empty-holidays">No developers are listed yet.</p>
+                    )}
+                  </>
+                ) : (
+                  <p className="empty-holidays">Run the developer list setup in Supabase once to enable management.</p>
+                )}
+              </section>
+              )}
+
+              {preferencesTab === 'holidays' && (
             <section className="holiday-panel">
               <h2>Holiday calendar</h2>
               <p>Holidays are excluded from SLA calculations.</p>
@@ -2970,85 +2808,360 @@ async function handleUpdateTicketDetails(
                 </p>
               )}
             </section>
+              )}
 
-            {isTicketAdmin && (
-              <section className="developer-admin-panel">
-                <h2>Developer list</h2>
-                <p>Manage developer names and Slack member IDs used to @mention them in ticket alerts.</p>
-                {developerListReady ? (
-                  <>
-                    <form onSubmit={handleSaveDeveloper} className="developer-admin-form">
-                      <label>
-                        {editingDeveloperId ? 'Edit developer' : 'Add a developer'}
-                        <input
-                          required
-                          value={developerDraft}
-                          onChange={(event) => setDeveloperDraft(event.target.value)}
-                          placeholder="Developer name"
-                        />
-                      </label>
-                      <label>
-                        Slack member ID for mentions
-                        <input
-                          value={developerSlackIdDraft}
-                          onChange={(event) => setDeveloperSlackIdDraft(event.target.value)}
-                          placeholder="Slack member ID (e.g. U012ABCDEF)"
-                        />
-                      </label>
-                      <button className="primary-button holiday-submit" type="submit">
-                        {editingDeveloperId ? 'Save developer' : 'Add developer'}
-                      </button>
-                      {editingDeveloperId && (
-                        <button
-                          type="button"
-                          className="secondary-button"
-                          onClick={() => {
-                            setEditingDeveloperId(null)
-                            setDeveloperDraft('')
-                            setDeveloperSlackIdDraft('')
-                          }}
-                        >
-                          Cancel
-                        </button>
-                      )}
-                    </form>
-                    {developers.length > 0 ? (
-                      <ul className="developer-admin-list">
-                        {developers.map((developer) => (
-                          <li key={developer.id}>
-                            <span>{developer.name}<small>{developer.slack_user_id ? "Slack ID linked" : "No Slack ID linked"}</small></span>
-                            <div>
-                              <button
-                                type="button"
-                                className="text-button"
-                                onClick={() => {
-                                  setEditingDeveloperId(developer.id)
-                                  setDeveloperDraft(developer.name)
-                                  setDeveloperSlackIdDraft(developer.slack_user_id ?? '')
-                                }}
-                              >
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                className="text-button danger"
-                                onClick={() => void handleRemoveDeveloper(developer)}
-                              >
-                                Remove
-                              </button>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="empty-holidays">No developers are listed yet.</p>
+              {preferencesTab === 'slack' && isTicketAdmin && (
+                <section className="preferences-setting-card">
+                  <div>
+                    <h3>Slack notifications</h3>
+                    <p>Control ticket assignment, SLA risk, and SLA violation alerts.</p>
+                  </div>
+                  <div className="slack-alert-control">
+                    <div className="slack-alert-copy">
+                      <strong>Slack alerts</strong>
+                      <span aria-live="polite">
+                        {slackNotificationsEnabled === null
+                          ? 'Checking status...'
+                          : slackNotificationsEnabled
+                            ? 'On'
+                            : 'Off'}
+                      </span>
+                    </div>
+                    <button
+                      className="slack-alert-switch"
+                      type="button"
+                      role="switch"
+                      aria-checked={slackNotificationsEnabled ?? false}
+                      aria-label={
+                        slackNotificationsEnabled
+                          ? 'Turn Slack notifications off'
+                          : 'Turn Slack notifications on'
+                      }
+                      title={
+                        slackNotificationsEnabled
+                          ? 'Pause all Slack notifications'
+                          : 'Resume all Slack notifications'
+                      }
+                      disabled={slackNotificationsEnabled === null || slackNotificationsSaving}
+                      onClick={() => void handleSlackNotificationsToggle()}
+                    >
+                      <span aria-hidden="true" />
+                    </button>
+                    {slackNotificationsError && (
+                      <span className="slack-alert-error" role="alert">
+                        {slackNotificationsError}
+                      </span>
                     )}
-                  </>
-                ) : (
-                  <p className="empty-holidays">Run the developer list setup in Supabase once to enable management.</p>
-                )}
-              </section>
-            )}
+                  </div>
+                </section>
+              )}
+
+              {preferencesTab === 'cleanup' && isTicketAdmin && (
+                <section className="preferences-setting-card">
+                  <div>
+                    <h3>Cleanup</h3>
+                    <p>
+                      Clear saved scheduler run history when you need to free database space.
+                      Slack and Teams schedules stay active; history builds up again until you clear it manually.
+                    </p>
+                  </div>
+                  <button
+                    className="scheduler-history-clear-button"
+                    type="button"
+                    disabled={schedulerHistoryClearing}
+                    title="Remove scheduler run history; notification schedules and ticket records stay intact"
+                    onClick={() => void handleClearSchedulerHistory()}
+                  >
+                    <span aria-hidden="true">{schedulerHistoryClearing ? '…' : '⌫'}</span>
+                    {schedulerHistoryClearing ? 'Clearing history…' : 'Clear scheduler history'}
+                  </button>
+                </section>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {isDevOpenTicketsOpen && (
+        <div
+          className="dev-open-tickets-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setIsDevOpenTicketsOpen(false)
+          }}
+        >
+          <section
+            className="dev-open-tickets-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dev-open-tickets-title"
+          >
+            <header className="dev-open-tickets-header">
+              <div>
+                <p className="eyebrow">Ticket overview</p>
+                <h2 id="dev-open-tickets-title">Dev wise open tickets</h2>
+                <p>Today and Backlog show active open work. Total open combines them. Actual and Reviewed SLA counts match their respective columns in the ticket list. Tickets for deleted or unknown developers are grouped under Unassigned.</p>
+              </div>
+              <button
+                className="icon-close-button"
+                type="button"
+                aria-label="Close developer open tickets"
+                onClick={() => setIsDevOpenTicketsOpen(false)}
+              >
+                ×
+              </button>
+            </header>
+            <div className="dev-open-tickets-table-wrap">
+              <table className="dev-open-tickets-table">
+                <thead>
+                  <tr>
+                    <th>Developer</th>
+                    <th>Total open tickets</th>
+                    <th>Today’s open tickets</th>
+                    <th>Backlog open tickets</th>
+                    <th>Actual SLA violated</th>
+                    <th>Reviewed SLA violated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {developerOpenTicketSummary.length > 0 ? developerOpenTicketSummary.map((row) => (
+                    <tr key={row.developer}>
+                      <th scope="row">{row.developer}</th>
+                      <td><span className="dev-open-count dev-open-count-total">{row.open}</span></td>
+                      <td><span className="dev-open-count dev-open-count-today">{row.today}</span></td>
+                      <td><span className="dev-open-count dev-open-count-backlog">{row.backlog}</span></td>
+                      <td><span className="dev-open-count dev-open-count-sla">{row.actualSlaViolated}</span></td>
+                      <td><span className="dev-open-count dev-open-count-reviewed">{row.reviewedSlaViolated}</span></td>
+                    </tr>
+                  )) : (
+                    <tr><td className="dev-open-tickets-empty" colSpan={6}>No developers or open tickets to show.</td></tr>
+                  )}
+                  <tr className="dev-open-tickets-total-row">
+                    <th scope="row">Total</th>
+                    <td><span className="dev-open-count dev-open-count-total">{developerOpenTicketTotals.open}</span></td>
+                    <td><span className="dev-open-count dev-open-count-today">{developerOpenTicketTotals.today}</span></td>
+                    <td><span className="dev-open-count dev-open-count-backlog">{developerOpenTicketTotals.backlog}</span></td>
+                    <td><span className="dev-open-count dev-open-count-sla">{developerOpenTicketTotals.actualSlaViolated}</span></td>
+                    <td><span className="dev-open-count dev-open-count-reviewed">{developerOpenTicketTotals.reviewedSlaViolated}</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      )}
+      <section className="sla-summary-card" aria-labelledby="sla-penalty-heading">
+        <div className="sla-summary-heading">
+          <h2 id="sla-penalty-heading">SLA penalty summary</h2>
+          <span className="sla-summary-period">
+            <strong>{penaltyPeriodLabel}</strong>
+            <span>· {new Intl.DateTimeFormat('en-IN', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+              timeZone: 'Asia/Kolkata',
+            }).format(new Date())}</span>
+          </span>
+        </div>
+        <section className="sla-calculation-section actual-sla-section" aria-labelledby="actual-sla-heading">
+          <div className="actual-sla-heading">
+            <h2 id="actual-sla-heading">Actual SLA calculation</h2>
+            <span>Based on actual SLA due and resolution times · Same assigned date filter</span>
+          </div>
+          <div className="actual-sla-metrics">
+            <button
+              type="button"
+              className={`actual-sla-metric is-clickable${actualSlaFilter === 'Within SLA' ? ' selected' : ''}`}
+              aria-pressed={actualSlaFilter === 'Within SLA'}
+              title="Click to filter by actual Within SLA tickets"
+              onClick={() => selectActualSlaFilter('Within SLA')}
+            >
+              <span>Within SLA <small>(A)</small></span>
+              <strong>{actualSlaWithinCount}</strong>
+            </button>
+            <button
+              type="button"
+              className={`actual-sla-metric is-clickable${actualSlaFilter === 'SLA Violated' ? ' selected' : ''}`}
+              aria-pressed={actualSlaFilter === 'SLA Violated'}
+              title="Click to filter by actual SLA violated tickets"
+              onClick={() => selectActualSlaFilter('SLA Violated')}
+            >
+              <span>SLA violated <small>(B)</small></span>
+              <strong>{actualSlaViolatedCount}</strong>
+            </button>
+            <button
+              type="button"
+              className={`actual-sla-metric is-clickable${actualSlaFilter === 'Not classified' ? ' selected' : ''}`}
+              aria-pressed={actualSlaFilter === 'Not classified'}
+              title="Click to filter by actual unresolved or unclassified tickets"
+              onClick={() => selectActualSlaFilter('Not classified')}
+            >
+              <span>Unresolved / unclassified <small>(C)</small></span>
+              <strong>{actualSlaUnclassifiedCount}</strong>
+            </button>
+            <div className="actual-sla-metric">
+              <span>Total tickets <small>(D)</small></span>
+              <strong>{penaltyTickets.length}</strong>
+            </div>
+            <div className="actual-sla-metric">
+              <span>Classified tickets <small>(E)</small></span>
+              <strong>{actualSlaClassifiedCount}</strong>
+            </div>
+            <div className="actual-sla-metric">
+              <span>Resolution compliance <small>(F)</small></span>
+              <strong>{actualSlaCompliance === null ? '—' : `${actualSlaCompliance.toFixed(2)}%`}</strong>
+            </div>
+            <div className="actual-sla-metric">
+              <span>Service level target <small>(G)</small></span>
+              <strong>{serviceLevelTargetPercent.toFixed(2)}%</strong>
+            </div>
+            <div className="actual-sla-metric">
+              <span>Shortfall <small>(H)</small></span>
+              <strong>{actualSlaShortfall === null ? '—' : `${actualSlaShortfall.toFixed(2)}%`}</strong>
+            </div>
+            <div className="actual-sla-metric actual-sla-penalty">
+              <span>Penalty</span>
+              <strong>{actualSlaPenaltyPercent === null ? '—' : `${actualSlaPenaltyPercent}%`}</strong>
+            </div>
+          </div>
+
+        </section>
+        <section className="sla-calculation-section reviewed-sla-section" aria-labelledby="reviewed-sla-heading">
+          <div className="actual-sla-heading">
+            <h2 id="reviewed-sla-heading">Reviewed SLA calculation</h2>
+            <span>Based on reviewed SLA · Same assigned date filter</span>
+          </div>
+          <div className="sla-penalty-grid">
+            <button
+              type="button"
+              className={`sla-penalty-metric is-clickable${reviewedSlaFilter === 'Within SLA' ? ' selected' : ''}`}
+              aria-pressed={reviewedSlaFilter === 'Within SLA'}
+              onClick={() => selectReviewedSlaFilter('Within SLA')}
+            >
+              <span>Within SLA <small>(A)</small></span>
+              <strong>{penaltyWithinSlaCount}</strong>
+            </button>
+            <button
+              type="button"
+              className={`sla-penalty-metric is-clickable${reviewedSlaFilter === 'SLA Violated' ? ' selected' : ''}`}
+              aria-pressed={reviewedSlaFilter === 'SLA Violated'}
+              onClick={() => selectReviewedSlaFilter('SLA Violated')}
+            >
+              <span>SLA violated <small>(B)</small></span>
+              <strong>{penaltyViolatedCount}</strong>
+            </button>
+            <button
+              type="button"
+              className={`sla-penalty-metric is-clickable${reviewedSlaFilter === 'Not classified' ? ' selected' : ''}`}
+              aria-pressed={reviewedSlaFilter === 'Not classified'}
+              onClick={() => selectReviewedSlaFilter('Not classified')}
+            >
+              <span>Unresolved / unclassified <small>(C)</small></span>
+              <strong>{penaltyNotClassifiedCount}</strong>
+            </button>
+            <button
+              type="button"
+              className="sla-penalty-metric is-clickable"
+              aria-label={`Total tickets: ${penaltyAssignedCount}. Clear SLA penalty filters.`}
+              onClick={() => selectReviewedSlaFilter(null)}
+            >
+              <span>Total tickets <small>(D)</small></span>
+              <strong>{penaltyAssignedCount}</strong>
+            </button>
+            <div className="sla-penalty-metric">
+              <span>Classified tickets <small>(E)</small></span>
+              <strong>{penaltyResolvedCount}</strong>
+            </div>
+            <div className="sla-penalty-metric">
+              <span>Resolution compliance <small>(F)</small></span>
+              <strong>{penaltyResolutionRate === null ? '—' : `${penaltyResolutionRate.toFixed(2)}%`}</strong>
+            </div>
+            <div className="sla-penalty-metric">
+              <span>Service level target <small>(G)</small></span>
+              <strong>{serviceLevelTargetPercent.toFixed(2)}%</strong>
+            </div>
+            <div className="sla-penalty-metric">
+              <span>Shortfall <small>(H)</small></span>
+              <strong>{penaltyShortfall === null ? '—' : `${penaltyShortfall.toFixed(2)}%`}</strong>
+            </div>
+            <div className="sla-penalty-metric penalty-rate-card">
+              <span>Penalty</span>
+              <strong>{penaltyPercent === null ? '—' : `${penaltyPercent}%`}</strong>
+            </div>
+          </div>
+        </section>
+        <div className="sla-summary-formula">
+          <p className="sla-penalty-bands">
+          E = D − C · Compliance = A ÷ E · No shortfall = 0% penalty ·
+          {' '}Shortfall bands: ≤1% = 1% · &gt;1–3% = 3% · &gt;3–5% = 5% ·
+          {' '}&gt;5–6% = 7% · &gt;6–8% = 9% · &gt;8% = 10% · Click A, B, or C to filter tickets.
+        </p>
+        </div>
+      </section>
+      <div className="dashboard-layout">
+        <aside className="dashboard-left">
+          {renderMetricComparisonPanel()}
+          <aside className="dashboard-right">
+            <section className="date-filter-panel">
+              <div className="assigned-date-range">
+                <label>
+                  From
+                  <input
+                    type="date"
+                    aria-label="Assigned date from"
+                    value={assignedDateFrom}
+                    max={assignedDateTo || undefined}
+                    onChange={(event) => {
+                      setAssignedDateFrom(event.target.value)
+                      setAssignedDateFilter('all')
+                      setDashboardMetricSelection((current) =>
+                        current?.period === 'today' ? null : current,
+                      )
+                    }}
+                  />
+                </label>
+                <label>
+                  To
+                  <input
+                    type="date"
+                    aria-label="Assigned date to"
+                    value={assignedDateTo}
+                    min={assignedDateFrom || undefined}
+                    onChange={(event) => {
+                      setAssignedDateTo(event.target.value)
+                      setAssignedDateFilter('all')
+                      setDashboardMetricSelection((current) =>
+                        current?.period === 'today' ? null : current,
+                      )
+                    }}
+                  />
+                </label>
+              </div>
+              {assignedDateRangeInvalid && (
+                <p className="assigned-date-range-error">From date must be on or before To date.</p>
+              )}
+              <h2>Filter by assigned date</h2>
+              <div className="date-filter-list">
+                {assignedDateOptions.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={`date-filter-button${!hasCustomAssignedDateRange && assignedDateFilter === option.value ? ' selected' : ''}`}
+                    aria-pressed={!hasCustomAssignedDateRange && assignedDateFilter === option.value}
+                    onClick={() => {
+                      setAssignedDateFrom('')
+                      setAssignedDateTo('')
+                      setAssignedDateFilter(option.value)
+                      setDashboardMetricSelection((current) =>
+                        current?.period === 'today' ? null : current,
+                      )
+                    }}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+
           </aside>
         </aside>
 
@@ -3056,9 +3169,15 @@ async function handleUpdateTicketDetails(
           <div className="section-heading tickets-heading">
             <div>
               <h2>Tickets</h2>
-              <p>Track assignments and service-level targets.</p>
+
             </div>
             <div className="ticket-controls">
+              <input
+                aria-label="Search tickets"
+                placeholder="Search tickets…"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
               <select
                 aria-label="Filter by status"
                 value={statusFilter}
@@ -3112,12 +3231,7 @@ async function handleUpdateTicketDetails(
               >
                 SLA at risk <span>{slaAtRiskCount}</span>
               </button>
-              <input
-                aria-label="Search tickets"
-                placeholder="Search tickets…"
-                value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
-              />
+
             </div>
           </div>
 
