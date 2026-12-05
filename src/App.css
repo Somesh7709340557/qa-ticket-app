@@ -1417,7 +1417,7 @@ tbody tr:hover { background: #f8fafc; }
 }
 
 .ticket-detail-backdrop {
-  z-index: 30;
+  z-index: 100;
   align-items: center;
   justify-content: center;
   overflow-y: auto;
@@ -1828,7 +1828,7 @@ tbody tr:hover { background: #f8fafc; }
 
 /* Create ticket dialog */
 .ticket-modal-backdrop {
-  z-index: 40;
+  z-index: 110;
   align-items: center;
   justify-content: center;
   overflow-y: auto;
