@@ -428,6 +428,14 @@ const [assignedDateFilter, setAssignedDateFilter] =
   const [dashboardMetricSelection, setDashboardMetricSelection] =
     useState<DashboardMetricSelection>(null)
   const [tickets, setTickets] = useState<Ticket[]>(initialTickets)
+  const slaReviewRemarkOptions = Array.from(
+    new Set(
+      tickets.flatMap(({ reviewedSlaRemark }) => {
+        const remark = reviewedSlaRemark?.trim()
+        return remark ? [remark] : []
+      }),
+    ),
+  ).sort((first, second) => first.localeCompare(second))
   const [selectedTicketIds, setSelectedTicketIds] = useState<string[]>([])
   const [holidayDates, setHolidayDates] = useState<string[]>([])
   const [holidays, setHolidays] = useState<Holiday[]>([])
@@ -3742,18 +3750,25 @@ async function handleUpdateTicketDetails(
               </label>
               <label className="ticket-form-field sla-review-note-field">
                 <span>Remark <small>(required)</small></span>
-                <textarea
-                  rows={4}
+                <input
+                  type="text"
+                  list="sla-review-remark-options"
                   value={slaReviewRemark}
+                  required
                   aria-describedby="sla-review-guidance"
                   onChange={(event) => {
                     setSlaReviewRemark(event.target.value)
                     setSlaReviewError('')
                   }}
-                  placeholder="Add a new remark for this review."
+                  placeholder="Choose a saved remark or type a new one."
                 />
+                <datalist id="sla-review-remark-options">
+                  {slaReviewRemarkOptions.map((remark) => (
+                    <option key={remark} value={remark} />
+                  ))}
+                </datalist>
                 <small id="sla-review-guidance">
-                  Choose “Use calculated result” to remove the reviewed status override. Each change needs a new remark.
+                  Start typing to find a saved remark, or enter a new one. Saved remarks become suggestions for future reviews.
                 </small>
                 {slaReviewError && (
                   <p className="sla-review-error" role="alert">{slaReviewError}</p>
