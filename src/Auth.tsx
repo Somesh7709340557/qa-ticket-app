@@ -82,8 +82,10 @@ export default function Auth() {
           <div className="auth-contribution">
             <span className="auth-contribution-mark" aria-hidden="true">✦</span>
             <div className="auth-contribution-copy">
-              <p>Designed &amp; built by <strong>Somesh Landge</strong></p>
-              <span>Quality Analyst</span>
+              <p>
+                Designed &amp; built by <strong>Somesh Landge</strong>{' '}
+                <span className="auth-contribution-role">(Quality Analyst)</span>
+              </p>
             </div>
           </div>
         </section>

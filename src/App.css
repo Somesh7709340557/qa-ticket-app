@@ -1369,6 +1369,13 @@ tbody tr:hover { background: #f8fafc; }
 .dev-open-tickets-table { width: 100%; min-width: 920px; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
 .dev-open-tickets-table th, .dev-open-tickets-table td { padding: 9px 12px; border-right: 1px solid #dbe3ee; border-bottom: 1px solid #e8edf5; text-align: left; }
 .dev-open-tickets-table thead th { position: sticky; top: 0; z-index: 1; background: #eef2ff; color: #475569; font-size: 11px; letter-spacing: 0.035em; line-height: 1.25; text-transform: uppercase; white-space: normal; }
+.dev-open-sort-heading { display: flex; align-items: center; gap: 5px; }
+.dev-open-tickets-table thead th:not(:first-child) .dev-open-sort-heading { justify-content: center; }
+.dev-open-sort-arrows { display: inline-flex; flex: none; align-items: center; gap: 1px; }
+.dev-open-sort-arrow { display: inline-grid; width: 16px; height: 19px; place-items: center; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #64748b; font: inherit; font-size: 14px; line-height: 1; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+.dev-open-sort-arrow:hover { background: #dfe6ff; color: #3730a3; }
+.dev-open-sort-arrow.is-active { background: #dfe3ff; color: #3730a3; font-weight: 800; }
+.dev-open-sort-arrow:focus-visible { outline: 2px solid #4f46e5; outline-offset: 1px; }
 .dev-open-tickets-table thead th:first-child, .dev-open-tickets-table tbody th { width: 22%; }
 .dev-open-tickets-table thead th:nth-child(2), .dev-open-tickets-table tbody td:nth-child(2) { border-left: 2px solid #c7d2fe; }
 .dev-open-tickets-table tbody th { color: #172033; font-size: 13px; font-weight: 700; }
@@ -2164,24 +2171,6 @@ tbody tr:hover { background: #f8fafc; }
 }
 
 .sla-review-note-field { grid-column: 1 / -1; }
-
-.sla-review-note-field textarea {
-  width: 100%;
-  min-height: 100px;
-  resize: vertical;
-  border: 1px solid #cbd5e1;
-  border-radius: 9px;
-  padding: 11px 12px;
-  color: #172033;
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.sla-review-note-field textarea:focus {
-  outline: 3px solid rgba(99, 102, 241, 0.14);
-  border-color: #6366f1;
-}
 
 .sla-review-note-field small {
   color: #64748b;
@@ -3183,23 +3172,24 @@ body {
 .auth-contribution-copy p {
   margin: 0;
   color: #ccd2e8;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.35;
 }
 
 .auth-contribution-copy strong {
   color: #fff;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 16px;
+  font-size: 20px;
   font-style: italic;
   font-weight: 700;
   letter-spacing: 0.01em;
 }
 
-.auth-contribution-copy > span {
+.auth-contribution-role {
   color: #9ca8c4;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
+  font-weight: 400;
 }
 
 @keyframes authCreditShimmer {
@@ -3251,9 +3241,9 @@ body {
   .auth-feature-list > span { padding: 7px 9px; font-size: 10px; }
   .auth-contribution { gap: 9px; margin-top: 20px; padding: 10px; }
   .auth-contribution-mark { width: 29px; height: 29px; border-radius: 8px; font-size: 15px; }
-  .auth-contribution-copy p { font-size: 11px; }
-  .auth-contribution-copy strong { font-size: 13px; }
-  .auth-contribution-copy > span { font-size: 9px; }
+  .auth-contribution-copy p { font-size: 12px; }
+  .auth-contribution-copy strong { font-size: 15px; }
+  .auth-contribution-role { font-size: 10px; }
   .auth-card { gap: 16px; border-radius: 17px; padding: 24px 20px; }
   .auth-card-heading h2 { font-size: 25px; }
   .auth-page::after { top: 28%; right: -38%; width: 300px; }

@@ -91,6 +91,14 @@ type DashboardMetricSelection = {
 
 type DashboardMetricCounts = Record<DashboardMetricKey, number>
 type ReviewedSlaFilter = 'Within SLA' | 'SLA Violated' | 'Not classified' | null
+type DeveloperOpenSortKey =
+  | 'developer'
+  | 'open'
+  | 'today'
+  | 'backlog'
+  | 'actualSlaViolated'
+  | 'reviewedSlaViolated'
+type DeveloperOpenSortDirection = 'asc' | 'desc'
 
 const dashboardMetricDefinitions: {
   key: DashboardMetricKey
@@ -395,6 +403,10 @@ function App() {
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
   const [isDevOpenTicketsOpen, setIsDevOpenTicketsOpen] = useState(false)
+  const [developerOpenSort, setDeveloperOpenSort] = useState<{
+    key: DeveloperOpenSortKey
+    direction: DeveloperOpenSortDirection
+  }>({ key: 'backlog', direction: 'desc' })
   const [isPreferencesOpen, setIsPreferencesOpen] = useState(false)
   const [preferencesTab, setPreferencesTab] = useState<'developers' | 'holidays' | 'slack' | 'cleanup'>('developers')
   const [importPreview, setImportPreview] = useState<ImportPreviewRow[]>([])
@@ -1197,6 +1209,69 @@ setHolidayDates(data.map((row) => row.holiday_date))
     }),
     { today: 0, backlog: 0, open: 0, actualSlaViolated: 0, reviewedSlaViolated: 0 },
   )
+  const sortedDeveloperOpenTicketSummary =
+    developerOpenSort.key === 'backlog' && developerOpenSort.direction === 'desc'
+      ? developerOpenTicketSummary
+      : [...developerOpenTicketSummary].sort((a, b) => {
+          const comparison =
+            developerOpenSort.key === 'developer'
+              ? a.developer.localeCompare(b.developer)
+              : a[developerOpenSort.key] - b[developerOpenSort.key]
+          if (comparison === 0) return a.developer.localeCompare(b.developer)
+          return developerOpenSort.direction === 'asc' ? comparison : -comparison
+        })
+  const renderDeveloperOpenSortHeader = (
+    label: string,
+    key: DeveloperOpenSortKey,
+  ) => {
+    const isActive = developerOpenSort.key === key
+    return (
+      <th
+        scope="col"
+        aria-sort={
+          isActive
+            ? developerOpenSort.direction === 'asc'
+              ? 'ascending'
+              : 'descending'
+            : 'none'
+        }
+      >
+        <div className="dev-open-sort-heading">
+          <span>{label}</span>
+          <span className="dev-open-sort-arrows">
+            <button
+              className={
+                isActive && developerOpenSort.direction === 'asc'
+                  ? 'dev-open-sort-arrow is-active'
+                  : 'dev-open-sort-arrow'
+              }
+              type="button"
+              aria-label={'Sort ' + label + ' ascending'}
+              aria-pressed={isActive && developerOpenSort.direction === 'asc'}
+              title={'Sort ' + label + ' ascending'}
+              onClick={() => setDeveloperOpenSort({ key, direction: 'asc' })}
+            >
+              ↑
+            </button>
+            <button
+              className={
+                isActive && developerOpenSort.direction === 'desc'
+                  ? 'dev-open-sort-arrow is-active'
+                  : 'dev-open-sort-arrow'
+              }
+              type="button"
+              aria-label={'Sort ' + label + ' descending'}
+              aria-pressed={isActive && developerOpenSort.direction === 'desc'}
+              title={'Sort ' + label + ' descending'}
+              onClick={() => setDeveloperOpenSort({ key, direction: 'desc' })}
+            >
+              ↓
+            </button>
+          </span>
+        </div>
+      </th>
+    )
+  }
 
   const importableTicketCount = importPreview.filter(
     (row) => row.ticket && row.errors.length === 0 && !row.duplicate,
@@ -2922,16 +2997,16 @@ async function handleUpdateTicketDetails(
               <table className="dev-open-tickets-table">
                 <thead>
                   <tr>
-                    <th>Developer</th>
-                    <th>Total open tickets</th>
-                    <th>Today’s open tickets</th>
-                    <th>Backlog open tickets</th>
-                    <th>Actual SLA violated</th>
-                    <th>Reviewed SLA violated</th>
+                    {renderDeveloperOpenSortHeader('Developer', 'developer')}
+                    {renderDeveloperOpenSortHeader('Total open tickets', 'open')}
+                    {renderDeveloperOpenSortHeader('Today’s open tickets', 'today')}
+                    {renderDeveloperOpenSortHeader('Backlog open tickets', 'backlog')}
+                    {renderDeveloperOpenSortHeader('Actual SLA violated', 'actualSlaViolated')}
+                    {renderDeveloperOpenSortHeader('Reviewed SLA violated', 'reviewedSlaViolated')}
                   </tr>
                 </thead>
                 <tbody>
-                  {developerOpenTicketSummary.length > 0 ? developerOpenTicketSummary.map((row) => (
+                  {sortedDeveloperOpenTicketSummary.length > 0 ? sortedDeveloperOpenTicketSummary.map((row) => (
                     <tr key={row.developer}>
                       <th scope="row">{row.developer}</th>
                       <td><span className="dev-open-count dev-open-count-total">{row.open}</span></td>
