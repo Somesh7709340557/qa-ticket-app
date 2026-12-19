@@ -137,16 +137,28 @@ function ticketsForDeveloperLines(
     )
 
   const lines: string[] = []
+  const statusLabels = ['Within SLA', 'SLA Violated', 'Not classified']
   for (const [groupIndex, group] of developers.entries()) {
     lines.push((groupIndex + 1) + '. ' + slackMention(group.developer, mappings))
-    for (let start = 0; start < group.tickets.length; start += 40) {
-      const ticketChunk = group.tickets.slice(start, start + 40)
-      const ticketsWithReviewedSla = ticketChunk.map((ticket) =>
-        escapeSlackText(ticket.id) +
-        ' (' + getReviewedSlaStatus(ticket, resolutionTimes, now) + ')',
-      )
-      if (start > 0) lines.push('(continued)')
-      lines.push(ticketsWithReviewedSla.join('    |    '))
+    const statusGroups = statusLabels
+      .map((status) => ({
+        status,
+        tickets: group.tickets.filter(
+          (ticket) => getReviewedSlaStatus(ticket, resolutionTimes, now) === status,
+        ),
+      }))
+      .filter(({ tickets }) => tickets.length > 0)
+
+    for (const { status, tickets } of statusGroups) {
+      for (let start = 0; start < tickets.length; start += 40) {
+        const ticketChunk = tickets.slice(start, start + 40)
+        const ticketIds = ticketChunk.map((ticket) => escapeSlackText(ticket.id))
+        const continuationLabel = start > 0 ? ' (continued)' : ''
+        lines.push(
+          '-' + status + continuationLabel + ' --> ' +
+          ticketIds.join('    |    '),
+        )
+      }
     }
     if (groupIndex < developers.length - 1) lines.push('')
   }
