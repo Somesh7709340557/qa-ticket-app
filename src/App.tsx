@@ -618,44 +618,48 @@ useEffect(() => {
   let cancelled = false
 
   async function loadResolutionTimes() {
-    const { data: ticketRows, error: ticketError } = await supabase
-      .from('tickets')
-      .select('id, status, resolved_at')
+    if (tickets.length === 0) return
 
-    if (ticketError) {
-      console.error('Could not load ticket resolution times:', ticketError.message)
-      return
+    const pageSize = 500
+    const historyRows = []
+
+    for (let from = 0; ; from += pageSize) {
+      const { data, error } = await supabase
+        .from('ticket_status_history')
+        .select('ticket_id, changed_at')
+        .eq('to_status', 'Resolved')
+        .order('changed_at', { ascending: false })
+        .order('ticket_id', { ascending: true })
+        .range(from, from + pageSize - 1)
+
+      if (error) {
+        console.error('Could not load resolution history:', error.message)
+        return
+      }
+
+      if (cancelled) return
+
+      const pageRows = data ?? []
+      historyRows.push(...pageRows)
+      if (pageRows.length < pageSize) break
     }
-
-    const { data: historyRows, error: historyError } = await supabase
-      .from('ticket_status_history')
-      .select('ticket_id, changed_at')
-      .eq('to_status', 'Resolved')
-      .order('changed_at', { ascending: false })
-
-    if (historyError) {
-      console.error('Could not load resolution history:', historyError.message)
-      return
-    }
-
-    if (cancelled) return
 
     const latestHistoryByTicket: Record<string, string> = {}
 
-    for (const row of historyRows ?? []) {
+    for (const row of historyRows) {
       if (!latestHistoryByTicket[row.ticket_id]) {
         latestHistoryByTicket[row.ticket_id] = row.changed_at
       }
     }
 
     const latestResolutionByTicket: Record<string, string> = {}
-    for (const row of ticketRows ?? []) {
-      if (row.status !== 'Resolved') continue
-      const resolvedAt = row.resolved_at ?? latestHistoryByTicket[row.id]
-      if (resolvedAt) latestResolutionByTicket[row.id] = resolvedAt
+    for (const ticket of tickets) {
+      if (ticket.status !== 'Resolved') continue
+      const resolvedAt = ticket.resolvedAt ?? latestHistoryByTicket[ticket.id]
+      if (resolvedAt) latestResolutionByTicket[ticket.id] = resolvedAt
     }
 
-    setResolutionTimeByTicket(latestResolutionByTicket)
+    if (!cancelled) setResolutionTimeByTicket(latestResolutionByTicket)
   }
 
   void loadResolutionTimes()
@@ -671,21 +675,33 @@ useEffect(() => {
     let cancelled = false
 
     async function loadTickets() {
-      const { data, error } = await supabase
-        .from('tickets')
-        .select(
-  'id, title, priority, status, scheme, developer, assigned_at, created_at, sla_due_at, on_hold_started_at, resolved_at, reviewed_sla_override, reviewed_sla_remark, reviewed_sla_at, reviewed_sla_by',
-)
-        .order('created_at', { ascending: false })
+      const pageSize = 500
+      const rows = []
 
-      if (error) {
-        console.error('Could not load tickets:', error.message)
-        return
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await supabase
+          .from('tickets')
+          .select(
+            'id, title, priority, status, scheme, developer, assigned_at, created_at, sla_due_at, on_hold_started_at, resolved_at, reviewed_sla_override, reviewed_sla_remark, reviewed_sla_at, reviewed_sla_by',
+          )
+          .order('created_at', { ascending: false })
+          .range(from, from + pageSize - 1)
+
+        if (error) {
+          console.error('Could not load tickets:', error.message)
+          return
+        }
+
+        if (cancelled) return
+
+        const pageRows = data ?? []
+        rows.push(...pageRows)
+        if (pageRows.length < pageSize) break
       }
 
-      if (!cancelled && data) {
+      if (!cancelled) {
         setTickets(
-          data.map((row) => ({
+          rows.map((row) => ({
             id: row.id,
             title: row.title,
             priority: row.priority as Ticket['priority'],
