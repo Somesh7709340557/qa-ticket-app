@@ -369,13 +369,21 @@ function App() {
   const preferenceTabs = [
     { id: 'developers', label: 'Developer list', adminOnly: true },
     { id: 'holidays', label: 'Holiday calendar', adminOnly: false },
-    { id: 'slack', label: 'Slack notifications', adminOnly: true },
+    { id: 'notifications', label: 'Notifications', adminOnly: true },
     { id: 'cleanup', label: 'CleanUp', adminOnly: true },
   ] as const
   const [authLoading, setAuthLoading] = useState(true)
   const [slackNotificationsEnabled, setSlackNotificationsEnabled] = useState<boolean | null>(null)
   const [slackNotificationsSaving, setSlackNotificationsSaving] = useState(false)
   const [slackNotificationsError, setSlackNotificationsError] = useState('')
+  const [eodSlackUpdateSending, setEodSlackUpdateSending] = useState(false)
+  const [eodSlackUpdateStatus, setEodSlackUpdateStatus] = useState<{
+    kind: 'success' | 'error'
+    message: string
+  } | null>(null)
+  const [teamsNotificationsEnabled, setTeamsNotificationsEnabled] = useState<boolean | null>(null)
+  const [teamsNotificationsSaving, setTeamsNotificationsSaving] = useState(false)
+  const [teamsNotificationsError, setTeamsNotificationsError] = useState('')
   const [schedulerHistoryClearing, setSchedulerHistoryClearing] = useState(false)
 
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null)
@@ -403,12 +411,13 @@ function App() {
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
   const [isDevOpenTicketsOpen, setIsDevOpenTicketsOpen] = useState(false)
+
   const [developerOpenSort, setDeveloperOpenSort] = useState<{
     key: DeveloperOpenSortKey
     direction: DeveloperOpenSortDirection
   }>({ key: 'backlog', direction: 'desc' })
   const [isPreferencesOpen, setIsPreferencesOpen] = useState(false)
-  const [preferencesTab, setPreferencesTab] = useState<'developers' | 'holidays' | 'slack' | 'cleanup'>('developers')
+  const [preferencesTab, setPreferencesTab] = useState<'developers' | 'holidays' | 'notifications' | 'cleanup'>('developers')
   const [importPreview, setImportPreview] = useState<ImportPreviewRow[]>([])
   const [importFileName, setImportFileName] = useState('')
   const [importError, setImportError] = useState('')
@@ -542,6 +551,36 @@ const [editingHolidayId, setEditingHolidayId] = useState<string | null>(null)
     }
   }, [session?.user.id, isTicketAdmin])
 
+  useEffect(() => {
+    if (!session || !isTicketAdmin) {
+      setTeamsNotificationsEnabled(null)
+      setTeamsNotificationsError('')
+      return
+    }
+
+    let cancelled = false
+
+    async function loadTeamsNotificationSetting() {
+      const { data, error } = await supabase.rpc(
+        'admin_get_teams_notifications_enabled',
+      )
+
+      if (cancelled) return
+      if (error) {
+        setTeamsNotificationsError('Could not load the Teams alert setting.')
+        return
+      }
+
+      setTeamsNotificationsEnabled(data === true)
+    }
+
+    void loadTeamsNotificationSetting()
+
+    return () => {
+      cancelled = true
+    }
+  }, [session?.user.id, isTicketAdmin])
+
   async function handleSlackNotificationsToggle() {
     if (
       !isTicketAdmin ||
@@ -569,6 +608,74 @@ const [editingHolidayId, setEditingHolidayId] = useState<string | null>(null)
       setSlackNotificationsError('Could not update the Slack alert setting.')
     } finally {
       setSlackNotificationsSaving(false)
+    }
+  }
+
+  async function handleTeamsNotificationsToggle() {
+    if (
+      !isTicketAdmin ||
+      teamsNotificationsEnabled === null ||
+      teamsNotificationsSaving
+    ) return
+
+    const nextEnabled = !teamsNotificationsEnabled
+    setTeamsNotificationsSaving(true)
+    setTeamsNotificationsError('')
+
+    try {
+      const { data, error } = await supabase.rpc(
+        'admin_set_teams_notifications_enabled',
+        { p_enabled: nextEnabled },
+      )
+
+      if (error) {
+        setTeamsNotificationsError('Could not update the Teams alert setting.')
+        return
+      }
+
+      setTeamsNotificationsEnabled(data === true)
+    } catch {
+      setTeamsNotificationsError('Could not update the Teams alert setting.')
+    } finally {
+      setTeamsNotificationsSaving(false)
+    }
+  }
+
+  async function handleSendEodSlackUpdate() {
+    if (
+      !isTicketAdmin ||
+      slackNotificationsEnabled !== true ||
+      eodSlackUpdateSending
+    ) return
+
+    setEodSlackUpdateSending(true)
+    setEodSlackUpdateStatus(null)
+
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        'slack-eod-ticket-summary',
+        { body: { source: 'manual' } },
+      )
+      if (error) throw error
+
+      const todayCount = Number(data?.today_count ?? 0)
+      const backlogCount = Number(data?.backlog_count ?? 0)
+      setEodSlackUpdateStatus({
+        kind: 'success',
+        message:
+          'Slack update sent: ' +
+          todayCount.toLocaleString() +
+          ' today and ' +
+          backlogCount.toLocaleString() +
+          ' backlog open tickets.',
+      })
+    } catch {
+      setEodSlackUpdateStatus({
+        kind: 'error',
+        message: 'Could not send the update. Check Slack alerts and the EOD function deployment.',
+      })
+    } finally {
+      setEodSlackUpdateSending(false)
     }
   }
 
@@ -2909,52 +3016,117 @@ async function handleUpdateTicketDetails(
             </section>
               )}
 
-              {preferencesTab === 'slack' && isTicketAdmin && (
+              {preferencesTab === 'notifications' && isTicketAdmin && (
                 <section className="preferences-setting-card">
                   <div>
-                    <h3>Slack notifications</h3>
-                    <p>Control ticket assignment, SLA risk, and SLA violation alerts.</p>
+                    <h3>Notifications</h3>
+                    <p>Control Slack ticket and SLA alerts, plus Teams resolved-ticket alerts.</p>
                   </div>
-                  <div className="slack-alert-control">
-                    <div className="slack-alert-copy">
-                      <strong>Slack alerts</strong>
-                      <span aria-live="polite">
-                        {slackNotificationsEnabled === null
-                          ? 'Checking status...'
-                          : slackNotificationsEnabled
-                            ? 'On'
-                            : 'Off'}
-                      </span>
+                  <div className="notification-alert-controls">
+                    <div className="slack-alert-control">
+                      <div className="slack-alert-copy">
+                        <strong>Slack alerts</strong>
+                        <span aria-live="polite">
+                          {slackNotificationsEnabled === null
+                            ? 'Checking status...'
+                            : slackNotificationsEnabled
+                              ? 'On'
+                              : 'Off'}
+                        </span>
+                      </div>
+                      <button
+                        className="slack-alert-switch"
+                        type="button"
+                        role="switch"
+                        aria-checked={slackNotificationsEnabled ?? false}
+                        aria-label={
+                          slackNotificationsEnabled
+                            ? 'Turn Slack notifications off'
+                            : 'Turn Slack notifications on'
+                        }
+                        title={
+                          slackNotificationsEnabled
+                            ? 'Pause all Slack notifications'
+                            : 'Resume all Slack notifications'
+                        }
+                        disabled={slackNotificationsEnabled === null || slackNotificationsSaving}
+                        onClick={() => void handleSlackNotificationsToggle()}
+                      >
+                        <span aria-hidden="true" />
+                      </button>
+                      {slackNotificationsError && (
+                        <span className="slack-alert-error" role="alert">
+                          {slackNotificationsError}
+                        </span>
+                      )}
+                    </div>
+                    <div className="teams-alert-control">
+                      <div className="slack-alert-copy">
+                        <strong>Teams resolution alerts</strong>
+                        <span aria-live="polite">
+                          {teamsNotificationsEnabled === null
+                            ? 'Checking status...'
+                            : teamsNotificationsEnabled
+                              ? 'On'
+                              : 'Off'}
+                        </span>
+                      </div>
+                      <button
+                        className="slack-alert-switch"
+                        type="button"
+                        role="switch"
+                        aria-checked={teamsNotificationsEnabled ?? false}
+                        aria-label={
+                          teamsNotificationsEnabled
+                            ? 'Turn Teams notifications off'
+                            : 'Turn Teams notifications on'
+                        }
+                        title={
+                          teamsNotificationsEnabled
+                            ? 'Pause Teams resolution notifications'
+                            : 'Resume Teams resolution notifications'
+                        }
+                        disabled={teamsNotificationsEnabled === null || teamsNotificationsSaving}
+                        onClick={() => void handleTeamsNotificationsToggle()}
+                      >
+                        <span aria-hidden="true" />
+                      </button>
+                      {teamsNotificationsError && (
+                        <span className="slack-alert-error" role="alert">
+                          {teamsNotificationsError}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="eod-alert-actions">
+                    <div>
+                      <strong>Daily EOD ticket update</strong>
+                      <span>Automatically sent to the Slack group at 7:00 PM IST, Monday to Friday.</span>
                     </div>
                     <button
-                      className="slack-alert-switch"
+                      className="secondary-button eod-alert-send-button"
                       type="button"
-                      role="switch"
-                      aria-checked={slackNotificationsEnabled ?? false}
-                      aria-label={
-                        slackNotificationsEnabled
-                          ? 'Turn Slack notifications off'
-                          : 'Turn Slack notifications on'
-                      }
+                      disabled={slackNotificationsEnabled !== true || eodSlackUpdateSending}
                       title={
-                        slackNotificationsEnabled
-                          ? 'Pause all Slack notifications'
-                          : 'Resume all Slack notifications'
+                        slackNotificationsEnabled === false
+                          ? 'Turn Slack alerts on before sending an EOD update.'
+                          : 'Send the current open-ticket update to the Slack group.'
                       }
-                      disabled={slackNotificationsEnabled === null || slackNotificationsSaving}
-                      onClick={() => void handleSlackNotificationsToggle()}
+                      onClick={() => void handleSendEodSlackUpdate()}
                     >
-                      <span aria-hidden="true" />
+                      {eodSlackUpdateSending ? 'Sending…' : 'Send EOD update now'}
                     </button>
-                    {slackNotificationsError && (
-                      <span className="slack-alert-error" role="alert">
-                        {slackNotificationsError}
-                      </span>
-                    )}
                   </div>
+                  {eodSlackUpdateStatus && (
+                    <p
+                      className={'eod-alert-status ' + eodSlackUpdateStatus.kind}
+                      role={eodSlackUpdateStatus.kind === 'error' ? 'alert' : 'status'}
+                    >
+                      {eodSlackUpdateStatus.message}
+                    </p>
+                  )}
                 </section>
               )}
-
               {preferencesTab === 'cleanup' && isTicketAdmin && (
                 <section className="preferences-setting-card">
                   <div>

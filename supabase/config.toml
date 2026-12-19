@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.scheduler-history-cleanup]
 verify_jwt = false
+
+[functions.slack-eod-ticket-summary]
+verify_jwt = false

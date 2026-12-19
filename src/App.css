@@ -323,7 +323,8 @@
   font-size: 13px;
   line-height: 1.5;
 }
-.slack-alert-control {
+.slack-alert-control,
+.teams-alert-control {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -3254,4 +3255,103 @@ body {
   .auth-submit { transition: none; }
   .auth-contribution::after,
   .auth-contribution-mark { animation: none; }
+}
+
+.notification-alert-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: min(100%, 760px);
+}
+
+.notification-alert-controls .slack-alert-control,
+.notification-alert-controls .teams-alert-control {
+  min-width: 0;
+  justify-content: space-between;
+}
+
+@media (max-width: 700px) {
+  .notification-alert-controls {
+    grid-template-columns: 1fr;
+  }
+}
+
+.eod-alert-actions {
+  display: flex;
+  width: min(100%, 760px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border: 1px solid #dbe3ee;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #f8fafc;
+}
+
+.eod-alert-actions > div {
+  display: grid;
+  gap: 3px;
+}
+
+.eod-alert-actions strong {
+  color: #334155;
+  font-size: 13px;
+}
+
+.eod-alert-actions span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.eod-alert-send-button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.eod-alert-status {
+  width: min(100%, 760px);
+  margin: -6px 0 0;
+  border-radius: 8px;
+  padding: 8px 11px;
+  font-size: 12px;
+}
+
+.eod-alert-status.success {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.eod-alert-status.error {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+@media (max-width: 700px) {
+  .eod-alert-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+.eod-alert-send-button {
+  border: 1px solid transparent;
+  background: linear-gradient(135deg, #6742e8 0%, #4055e8 100%);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 5px 13px rgba(79, 70, 229, 0.22);
+  transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
+}
+
+.eod-alert-send-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px rgba(79, 70, 229, 0.3);
+  filter: brightness(1.05);
+}
+
+.eod-alert-send-button:focus-visible {
+  outline: 3px solid rgba(99, 102, 241, 0.35);
+  outline-offset: 2px;
+}
+
+.eod-alert-send-button:disabled {
+  box-shadow: none;
 }
