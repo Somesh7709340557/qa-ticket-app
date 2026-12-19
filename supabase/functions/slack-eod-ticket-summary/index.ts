@@ -360,6 +360,7 @@ Deno.serve(async (request) => {
       month: 'short',
       year: 'numeric',
     }).format(now)
+    const monthLabel = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', month: 'short', year: 'numeric' }).format(now)
     const firstOfMonthKey = todayKey.slice(0, 7) + '-01'
     const currentMonthTickets = allTickets.filter((ticket) => {
       const assignedAt = ticket.assigned_at || ticket.created_at
@@ -404,11 +405,12 @@ Deno.serve(async (request) => {
 
     const prelude = [
       'Hello ' + recipientMentions,
-      'Find the current update for tickets',
+      'Find the DSR for tickets as on ' + dateLabel,
       '',
     ]
+    const openSummaryLines = ['• *Total open tickets — ' + totalCount.toLocaleString() + '*', '']
     const todayLines = [
-      '• *Total open tickets (' + dateLabel + ') — ' + todayCount.toLocaleString() + '*',
+      '• *Today’s open tickets — ' + todayCount.toLocaleString() + '*',
       ...(todayCount
         ? ticketsForDeveloperLines(todayTickets, developerMappings, resolutionTimes, now)
         : ['_No tickets_']),
@@ -422,19 +424,19 @@ Deno.serve(async (request) => {
       '',
     ]
     const onHoldLines = [
-      '• *Business Pending / On Hold tickets (' + todayOnHoldIds.length.toLocaleString() + ')*',
+      '• *Business Pending / Onhold tickets (' + todayOnHoldIds.length.toLocaleString() + ')*',
       ...(todayOnHoldIds.length
         ? Array.from({ length: Math.ceil(todayOnHoldIds.length / 50) }, (_, index) =>
             todayOnHoldIds
               .slice(index * 50, (index + 1) * 50)
               .map(escapeSlackText)
-              .join(' | '),
+              .join('    |    '),
           )
         : ['_No tickets_']),
       '',
     ]
     const monthlySlaLines = [
-      '• *Current month SLA (Reviewed SLA)*',
+      '• *Current month SLA (' + monthLabel + ')*',
       'Within SLA - ' + currentMonthWithinCount.toLocaleString() +
         '   |   SLA violated - ' + currentMonthViolatedCount.toLocaleString() +
         '   |   Unresolved / Unclassified - ' + currentMonthUnclassifiedCount.toLocaleString() +
@@ -445,6 +447,7 @@ Deno.serve(async (request) => {
     ]
 
     const messages = splitMessages(prelude, [
+      openSummaryLines,
       todayLines,
       backlogLines,
       onHoldLines,
